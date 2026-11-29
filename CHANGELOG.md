@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+<!-- version list -->
+
+## [0.3.1] - 2026-11-29
+
+### Changed
+
+- The developer and business reports share the rules for coloring comparison cells.
 
 ## [0.3.0] - 2026-11-21
 
