@@ -1,6 +1,6 @@
 [project]
 name = "report-generator"
-version = "0.3.0"
+version = "0.3.1"
 requires-python = ">=3.10"
 dependencies = [
     "pandas>=2.0",
@@ -28,3 +28,20 @@ select = ["E", "F", "I"]   # pycodestyle errors, pyflakes, isort
 
 [tool.ruff.format]
 quote-style = "single"
+
+[tool.semantic_release]
+commit_parser = "conventional"
+version_toml = ["pyproject.toml:project.version"]
+tag_format = "v{version}"
+allow_zero_version = true
+major_on_zero = false
+commit_author = "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+commit_message = "chore(release): {version}"
+
+[tool.semantic_release.branches.main]
+match = "^main$"
+prerelease = false
+
+[tool.semantic_release.changelog]
+mode = "update"
+exclude_commit_patterns = ['^chore\(release\):']
