@@ -1,6 +1,7 @@
 """ExcelSheetWriter: renders a DataFrame onto an openpyxl worksheet."""
 
 import math
+from collections.abc import Set
 from typing import Any, Callable
 
 import pandas as pd
@@ -9,7 +10,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from ..app_config import CLASS_COL
-from ..config import Config
+from ..config import ColorsConfig, Config
 
 # ── Static style constants (not configurable) ──────────────────────────────────
 
@@ -26,6 +27,33 @@ ColorFn = Callable[[str, float], 'PatternFill | None']
 
 def _fill(hex_color: str) -> PatternFill:
     return PatternFill('solid', fgColor=hex_color)
+
+
+def _comparison_colors(
+    colors: ColorsConfig,
+    *,
+    higher_is_better: Set[str],
+    lower_is_better: Set[str],
+    higher_threshold: float,
+    lower_threshold: float,
+) -> ColorFn:
+    positive = _fill(colors.positive)
+    negative = _fill(colors.negative)
+
+    def color(col: str, delta: float) -> PatternFill | None:
+        if col in higher_is_better:
+            improvement, threshold = delta, higher_threshold
+        elif col in lower_is_better:
+            improvement, threshold = -delta, lower_threshold
+        else:
+            return None
+        if improvement > 0:
+            return positive
+        if improvement < -threshold:
+            return negative
+        return None
+
+    return color
 
 
 # ── Writer ─────────────────────────────────────────────────────────────────────
@@ -69,26 +97,14 @@ class ExcelSheetWriter:
     @classmethod
     def with_comparison_colors(cls, config: Config) -> 'ExcelSheetWriter':
         """Create a writer with per-column comparison-sheet coloring."""
-        better_higher = config.better_higher_cols
-        better_lower = config.better_lower_cols
-        threshold = config.degradation_threshold
-        pos = _fill(config.colors.positive)
-        neg = _fill(config.colors.negative)
-
-        def comparison_color(col: str, val: float) -> PatternFill | None:
-            if col in better_higher:
-                if val > 0:
-                    return pos
-                if val < -threshold:
-                    return neg
-            elif col in better_lower:
-                if val < 0:
-                    return pos
-                if val > threshold:
-                    return neg
-            return None
-
-        return cls(config, color_fn=comparison_color)
+        color_fn = _comparison_colors(
+            config.colors,
+            higher_is_better=config.better_higher_cols,
+            lower_is_better=config.better_lower_cols,
+            higher_threshold=config.degradation_threshold,
+            lower_threshold=config.degradation_threshold,
+        )
+        return cls(config, color_fn=color_fn)
 
     # ── Public API ─────────────────────────────────────────────────────────────
 

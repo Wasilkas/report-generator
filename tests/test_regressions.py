@@ -172,6 +172,47 @@ def test_custom_translations(config):
         utils.translate_columns(pd.DataFrame({'a': [1], 'b': [2]}), {'a': 'b'})
 
 
+@pytest.mark.parametrize('builder', [DevReportBuilder, BusinessReportBuilder])
+def test_comparison_fill_at_configured_thresholds(tmp_path, builder):
+    settings = tmp_path / 'colors.yaml'
+    settings.write_text(
+        'degradation_threshold: 0.125\n'
+        'business:\n  comparison_pct_threshold: 6.25\n'
+        '  column_translations:\n    f1_score: Quality\n    perebrak: Error\n'
+    )
+    config = Config.load(settings)
+    deltas = [0, 0.0625, 0.125, 0.1875, -0.0625]
+    paths = [tmp_path / 'candidate.xlsx', tmp_path / 'baseline.xlsx']
+    for path, changes in zip(paths, [deltas, [0] * len(deltas)]):
+        pd.DataFrame(
+            {
+                CLASS_COL: [f'class{i}' for i in range(len(deltas))],
+                'Количество примеров train': 30,
+                'f1_score': [0.5 - delta for delta in changes],
+                'perebrak': [0.25 + delta for delta in changes],
+                'nedobrak': 0.25,
+            }
+        ).to_excel(path, index=False)
+
+    output = tmp_path / 'report.xlsx'
+    builder(*(MetricsReader(path) for path in paths), config).build(output)
+    workbook = load_workbook(output)
+    sheet = workbook[config.sheet_names.comparison]
+    columns = {cell.value: cell.column for cell in sheet[2]}
+
+    def fills(header):
+        cells = [sheet.cell(row, columns[header]) for row in range(3, 3 + len(deltas))]
+        return [cell.fill.fgColor.rgb[-6:] if cell.fill.patternType else None for cell in cells]
+
+    positive, negative = config.colors.positive, config.colors.negative
+    if builder is DevReportBuilder:
+        assert fills('f1_score') == fills('perebrak') == [None, None, None, negative, positive]
+    else:
+        assert fills('Quality') == [None, None, None, negative, positive]
+        assert fills('Error') == [None, None, negative, negative, positive]
+    workbook.close()
+
+
 @pytest.mark.parametrize(
     'yaml',
     [

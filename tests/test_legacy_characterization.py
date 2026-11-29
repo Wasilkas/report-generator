@@ -70,8 +70,10 @@ def characterize(tmp_path):
         result['signatures'][cls.__name__] = str(inspect.signature(cls))
         for method in ['read', 'build', 'write', 'load', 'default', 'with_comparison_colors']:
             if hasattr(cls, method):
-                result['signatures'][cls.__name__ + '.' + method] = str(
-                    inspect.signature(getattr(cls, method))
+                signature = str(inspect.signature(getattr(cls, method)))
+                # pandas 2 and 3 expose the same type under different module names.
+                result['signatures'][cls.__name__ + '.' + method] = signature.replace(
+                    f'{pd.DataFrame.__module__}.DataFrame', 'pandas.DataFrame'
                 )
 
     def serial(value):

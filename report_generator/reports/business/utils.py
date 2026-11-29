@@ -5,7 +5,7 @@ import warnings
 from collections.abc import Iterable
 
 import pandas as pd
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -18,6 +18,7 @@ from ...core.writer import (
     _LEFT,
     _MEAN_FONT,
     ColorFn,
+    _comparison_colors,
     _fill,
 )
 
@@ -200,29 +201,15 @@ def build_comparison_color_fn(config: Config) -> ColorFn:
     """Build comparison color fn for the business Сравнение sheet."""
     biz = config.business
     trans = biz.column_translations
-    pos = _fill(config.colors.positive)
-    neg = _fill(config.colors.negative)
-
     better_higher = {trans.get(col, col) for col in config.better_higher_cols | {biz.f1_col}}
-    dth = config.degradation_threshold
-
-    pct_cols = {trans.get(col, col) for col in [biz.perebrak_col, biz.nedobrak_col]}
-    pth = biz.comparison_pct_threshold
-
-    def color_fn(col: str, val: float) -> PatternFill | None:
-        if col in better_higher:
-            if val > 0:
-                return pos
-            if val < -dth:
-                return neg
-        elif col in pct_cols:
-            if val < 0:
-                return pos
-            if val > pth:
-                return neg
-        return None
-
-    return color_fn
+    pct_cols = {trans.get(col, col) for col in (biz.perebrak_col, biz.nedobrak_col)}
+    return _comparison_colors(
+        config.colors,
+        higher_is_better=better_higher,
+        lower_is_better=pct_cols,
+        higher_threshold=config.degradation_threshold,
+        lower_threshold=biz.comparison_pct_threshold,
+    )
 
 
 # ── Excluded-classes sheet ────────────────────────────────────────────────────
