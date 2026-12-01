@@ -3,7 +3,6 @@
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from pathlib import Path
 
@@ -11,20 +10,8 @@ import pandas as pd
 
 from ..app_config import CLASS_COL
 from ..core.calculator import _training_columns
+from ..core.counts import training_count
 from .workbook import MetadataLayer, original_workbook_layers
-
-
-def training_count(value: object) -> int | None:
-    """Parse only exact finite nonnegative integers. Missing evidence stays unavailable."""
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        count = Decimal(str(value))
-    except InvalidOperation:
-        return None
-    if not count.is_finite() or count < 0 or count != count.to_integral_value():
-        return None
-    return int(count)
 
 
 def _valid_id(value: object) -> bool:

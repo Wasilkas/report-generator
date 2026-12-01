@@ -301,3 +301,121 @@ def test_sidecar_render_failure_preserves_existing_outputs(tmp_path):
         methodology_path=metadata,
     )
     assert table.read_text().splitlines() == ['class_name', '=part']
+
+
+def test_exact_large_training_counts_survive_filter_and_workbook_replay(tmp_path):
+    threshold = 9007199254740993
+    frame = dashboard().iloc[:2].set_index('Класс')
+    source = tmp_path / 'dashboard.xlsx'
+    v2.write_candidate_workbook(source, frame, {})
+    counts = {'001': threshold, '=rare': threshold - 1}
+    v2.apply_training_counts(frame, source, counts)
+    v2.annotate_population_counts(
+        source, {'candidate': v2.PopulationEvidence(counts={'train': counts})}
+    )
+    table = v2.read_metrics_table(source)
+    assert [v2.training_count(x) for x in table.frame[TRAIN]] == list(counts.values())
+    book = load_workbook(source)
+    observed = {row[4]: row[5] for row in book['Dataset counts'].values if row[3] == 'train'}
+    assert {label: int(value) for label, value in observed.items()} == counts
+    book.close()
+    cfg = tmp_path / 'minimum.yaml'
+    cfg.write_text(f'min_train_count: {threshold}\n')
+    dev, biz = tmp_path / 'dev.xlsx', tmp_path / 'biz.xlsx'
+    v2.build_report_pair(source, source, dev, biz, config=cfg)
+    for path in (dev, biz):
+        book = load_workbook(path)
+        sheet = book.worksheets[0]
+        rows = list(sheet.values)
+        assert [row[0] for row in rows if row[0] in counts] == ['001']
+        column = next(i for i, v in enumerate(rows[1]) if v and 'train' in str(v).lower())
+        assert int(next(row for row in rows if row[0] == '001')[column]) == threshold
+        if path == biz:
+            assert int(next(row for row in rows if row[0] == 'Среднее')[column]) == threshold
+        book.close()
+
+
+def test_count_retry_clears_diagnostics_from_all_annotated_worksheets(tmp_path):
+    frame = dashboard().iloc[:1].set_index('Класс')
+    source = tmp_path / 'candidate.xlsx'
+    v2.write_candidate_workbook(source, frame, {})
+    v2.apply_training_counts(frame, source, None)
+    v2.apply_training_counts(frame, source, {'001': 30})
+    book = load_workbook(source)
+    assert book.sheetnames == ['Classes', 'Summary']
+    for sheet in book:
+        assert sheet['A1'].comment is None
+        assert sheet.sheet_properties.tabColor is None
+    book.close()
+
+
+@pytest.mark.parametrize('overwrite', [True, False])
+def test_interrupted_pair_publication_can_be_retried_in_a_fresh_process(tmp_path, overwrite):
+    import subprocess
+    import sys
+    from textwrap import dedent
+
+    raw = dashboard().iloc[:1]
+    source = tmp_path / 'source.xlsx'
+    raw.to_excel(source, index=False)
+    crash = dedent("""
+        import os, sys
+        from pathlib import Path
+        from report_generator.v2 import build_report_pair
+        d = Path(sys.argv[1])
+        overwrite = sys.argv[2] == 'True'
+        destination = d/'dev.xlsx'
+        replace, link = Path.replace, os.link
+        def stop_after_replace(self, target):
+            result = replace(self, target)
+            if target == destination:
+                os._exit(37)
+            return result
+        def stop_after_link(source, target, **kw):
+            result = link(source, target, **kw)
+            if target == destination:
+                os._exit(37)
+            return result
+        if overwrite:
+            Path.replace = stop_after_replace
+        else:
+            os.link = stop_after_link
+        build_report_pair(d/'source.xlsx',d/'source.xlsx',destination,d/'biz.xlsx',overwrite=overwrite)
+    """)
+    result = subprocess.run([sys.executable, '-c', crash, str(tmp_path), str(overwrite)])
+    assert result.returncode == 37
+    dev, biz = tmp_path / 'dev.xlsx', tmp_path / 'biz.xlsx'
+    assert dev.is_file()
+    if not overwrite:
+        prior = dev.read_bytes()
+        dev.write_bytes(prior + b'external edit')
+        with pytest.raises(FileExistsError):
+            v2.build_report_pair(source, source, dev, biz)
+        assert dev.read_bytes() == prior + b'external edit'
+        dev.write_bytes(prior)
+    v2.build_report_pair(source, source, dev, biz, overwrite=overwrite)
+    assert load_workbook(dev).worksheets[0]['A3'].value == '001'
+    assert load_workbook(biz).worksheets[0]['A3'].value == '001'
+
+
+def test_business_count_differences_and_sums_do_not_round_neighboring_counts(tmp_path):
+    large = 9007199254740993
+    frame = dashboard().iloc[:2].copy()
+    frame[TRAIN] = [large, 100]
+    peer = frame.copy()
+    peer[TRAIN] = [large - 1, 200]
+    biz = tmp_path / 'business.xlsx'
+    v2.build_report_pair(
+        v2.MetricsTable(frame, 'new'), v2.MetricsTable(peer, 'prod'), tmp_path / 'dev.xlsx', biz
+    )
+    book = load_workbook(biz)
+    for sheet, observed, total in [
+        (book.worksheets[0], large, large + 100),
+        (book.worksheets[1], large - 1, large - 1 + 200),
+        (book.worksheets[2], 1, -99),
+    ]:
+        rows = list(sheet.values)
+        column = rows[1].index('Число примеров train')
+        assert int(next(row for row in rows if row[0] == '001')[column]) == observed
+        assert int(next(row for row in rows if row[0] == 'Среднее')[column]) == total
+    book.close()

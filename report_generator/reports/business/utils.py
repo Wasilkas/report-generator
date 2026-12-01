@@ -11,6 +11,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from ...app_config import CLASS_COL, REASON_COL, TRAIN_COUNT_DISPLAY_COL
 from ...config import BusinessConfig, Config
+from ...core.counts import count_number, excel_scalar
 from ...core.writer import (
     _CENTER,
     _DEFAULT_FONT,
@@ -129,6 +130,15 @@ def column_differences(df1: pd.DataFrame, df2: pd.DataFrame) -> pd.DataFrame:
     classes = idx1.index.union(idx2.index, sort=True)
     result = pd.DataFrame(index=classes)
     for col in idx1.columns:
+        if col == COUNT_COL or col in SPLIT_COUNT_COLS:
+            left = idx1[col].astype(object).reindex(classes)
+            right = idx2[col].astype(object).reindex(classes)
+            deltas = []
+            for first, second in zip(left, right, strict=True):
+                a, b = count_number(first), count_number(second)
+                deltas.append(a - b if a is not None and b is not None else None)
+            result[col] = pd.Series(deltas, index=classes, dtype=object)
+            continue
         difference = _finite(idx1[col].reindex(classes)) - _finite(idx2[col].reindex(classes))
         result[col] = _finite(difference)
     return result.reset_index()
@@ -144,9 +154,9 @@ def sum_counts(table: pd.DataFrame, population: pd.DataFrame) -> pd.DataFrame:
     for col in table.columns:
         if col != COUNT_COL and col not in SPLIT_COUNT_COLS:
             continue
-        finite = _finite(population[col]).dropna()
+        finite = [value for raw in population[col] if (value := count_number(raw)) is not None]
         table[col] = table[col].astype(object)
-        table.iloc[-1, table.columns.get_loc(col)] = float(finite.sum()) if len(finite) else None
+        table.iloc[-1, table.columns.get_loc(col)] = sum(finite) if finite else None
     return table
 
 
@@ -234,7 +244,7 @@ def write_excluded_sheet(ws: Worksheet, excluded: pd.DataFrame, config: Config) 
     for r, (_, row) in enumerate(excluded.iterrows(), 3):
         for c_idx, col in enumerate(excluded.columns, 1):
             val = row[col]
-            cell = ws.cell(r, c_idx, None if pd.isna(val) else val)
+            cell = ws.cell(r, c_idx, None if pd.isna(val) else excel_scalar(val))
             if isinstance(val, str):
                 cell.data_type = 's'
             cell.font = _DEFAULT_FONT

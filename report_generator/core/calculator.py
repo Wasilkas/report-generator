@@ -8,6 +8,7 @@ import pandas as pd
 
 from ..app_config import CLASS_COL, REASON_COL, TRAIN_COUNT_DISPLAY_COL
 from ..config import Config
+from .counts import training_count
 
 
 def _training_columns(df: pd.DataFrame) -> list[str]:
@@ -48,17 +49,16 @@ class ClassFilter:
             )
             return df, pd.DataFrame(columns=[CLASS_COL, TRAIN_COUNT_DISPLAY_COL, REASON_COL])
 
-        counts = pd.to_numeric(df[train_col], errors='coerce')
-        invalid = (
-            ~counts.map(lambda value: pd.notna(value) and math.isfinite(value))
-            | (counts < 0)
-            | (counts % 1 != 0)
-            | df[train_col].map(lambda value: isinstance(value, bool))
-        )
-        if invalid.any():
+        counts = [training_count(value) for value in df[train_col]]
+        invalid = [value is None for value in counts]
+        if any(invalid):
             classes = df.loc[invalid, CLASS_COL].tolist()
             raise ValueError(f'Invalid training counts in {train_col!r} for classes: {classes}')
-        mask = counts >= self._min_train_count
+        mask = pd.Series(
+            [v is not None and v >= self._min_train_count for v in counts],
+            index=df.index,
+            dtype=bool,
+        )
 
         included = df[mask].reset_index(drop=True)
         excluded_raw = df[~mask].reset_index(drop=True)

@@ -90,6 +90,9 @@ of integers. Booleans, fractions, negatives, nonfinite and missing values yield
 its meaning. The configured minimum applies only after unknowns have been
 separated. `partition_counts(table, model, population=None)` returns a snapshot
 of the count-valid rows, the original unknown metrics and their issue records.
+For counts with more than 15 decimal digits, workbook output uses
+literal decimal text to preserve Excel replay precision. Training minima,
+business count sums and differences use exact integers for these counts.
 For each affected workbook, `Unknown training count` preserves the excluded
 metrics, and `Report issues` describes their effect on the aggregates. Observed
 zeros remain available to the configured training minimum.
@@ -142,6 +145,17 @@ of an existing annotated workbook continues to return its original bytes.
 Multi-file writers render to temporary siblings before publishing and reject
 aliases between destinations. The pair also rejects outputs pointing to its
 source tables, dashboard files or supplied YAML, including hard links and symlinks.
+
+A process-lifetime OS lock coordinates writers sharing a destination directory.
+On Windows the lock uses a reserved empty file named `.report-generator.lock`.
+A terminated process can leave a partially visible set because each filesystem
+replacement is atomic individually. Repeat the write with the original paths,
+in their original order, and the same overwrite setting. For a partially created
+no-overwrite set, a retry checks the staging hard link and SHA-256 of every
+existing artifact before removing it and rebuilding the set. An unrelated or
+edited output still raises FileExistsError. For overwrite, the retry renders
+and replaces the whole set. Temporary staging directories have the reserved
+prefix `.report-generator-` and reside beside their destinations.
 
 ## Scientific comparison codes
 

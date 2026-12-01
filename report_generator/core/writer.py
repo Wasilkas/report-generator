@@ -11,6 +11,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from ..app_config import CLASS_COL
 from ..config import ColorsConfig, Config
+from .counts import excel_scalar
 
 # ── Static style constants (not configurable) ──────────────────────────────────
 
@@ -146,7 +147,7 @@ class ExcelSheetWriter:
                 if val is None:
                     val = 'NA'
                 cell = ws.cell(r_idx, c_idx)
-                cell.value = val
+                cell.value = excel_scalar(val)
                 if isinstance(val, str):
                     cell.data_type = 's'
                 cell.font = _MEAN_FONT if is_mean else _DEFAULT_FONT

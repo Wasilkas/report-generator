@@ -14,8 +14,9 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from ..app_config import CLASS_COL
 from ..core.calculator import _find_train_col
+from ..core.counts import excel_scalar, training_count
 from ._outputs import staged_outputs
-from .metrics import MetricsTable, training_count
+from .metrics import MetricsTable
 from .workbook import MetadataLayer, original_workbook_layers
 
 TRAIN_COLUMN = 'Количество примеров train'
@@ -92,7 +93,11 @@ def partition_counts(
     )
     issues = tuple(TrainingCountIssue(model, label, column, reason) for label in unknown[CLASS_COL])
     eligible = frame.loc[valid].copy()
-    eligible[column] = [value for value in counts if value is not None]
+    exact = [value for value in counts if value is not None]
+    eligible[column] = exact
+    # Alignment with a model-only class can otherwise coerce an integer column to float.
+    if any(value >= 10**15 for value in exact):
+        eligible[column] = pd.Series(exact, index=eligible.index, dtype=object)
     return CountPartition(
         MetricsTable(eligible, table.source_name, table.source_path), unknown, issues
     )
@@ -101,7 +106,7 @@ def partition_counts(
 def _append(sheet: Worksheet, values: Sequence[Any]) -> None:
     cells = []
     for value in values:
-        cell = Cell(sheet, value='NA' if pd.isna(value) else value)
+        cell = Cell(sheet, value='NA' if pd.isna(value) else excel_scalar(value))
         if isinstance(cell.value, str):
             cell.data_type = 's'
         cells.append(cell)
@@ -127,12 +132,17 @@ def _clear_dashboard_diagnostics(workbook: Workbook) -> None:
     del workbook[ISSUES_SHEET]
     del workbook[UNKNOWN_SHEET]
     workbook.active = dashboard
-    dashboard.cell(1, 1).comment = None
-    if (
-        dashboard.sheet_properties.tabColor
-        and dashboard.sheet_properties.tabColor.rgb == '00FFEB9C'
-    ):
-        dashboard.sheet_properties.tabColor = None
+    for sheet in workbook:
+        prior = sheet.cell(1, 1).comment
+        if (
+            prior is not None
+            and prior.author == _COUNT_COMMENT_AUTHOR
+            and prior.text == comment.text
+        ):
+            sheet.cell(1, 1).comment = None
+            color = sheet.sheet_properties.tabColor
+            if color is not None and color.rgb == '00FFEB9C':
+                sheet.sheet_properties.tabColor = None
 
 
 def _write_count_issues(workbook: Workbook, partitions: Sequence[CountPartition]) -> None:
@@ -239,7 +249,7 @@ def apply_training_counts(
             label = sheet.cell(row, 1).value
             if label in counts_by_class:
                 value = counts_by_class[label]
-                sheet.cell(row, col).value = 'NA' if value is None else value
+                sheet.cell(row, col).value = 'NA' if value is None else excel_scalar(value)
         _write_count_issues(workbook, [partition])
         with staged_outputs([path]) as (output,):
             workbook.save(output)
