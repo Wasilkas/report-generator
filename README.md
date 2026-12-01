@@ -17,12 +17,14 @@ python -m report_generator.cli dev model_new.xlsx model_prod.xlsx out.xlsx
 Для разработки: `pip install -e .`. Проверки: `uv run --with pytest pytest -q`
 и `uv run --with ruff ruff check report_generator create_test_data.py tests`.
 
-После обновления `main` GitHub Actions определяет версию по Conventional Commits
+После слияния pull request в `main` GitHub Actions определяет версию по Conventional Commits
 со времени последнего тега `vX.Y.Z`. Коммиты `fix` и `perf` повышают номер
 исправления, `feat` — минорную версию. Несовместимые изменения повышают минорную
 версию для `0.x` и мажорную начиная с `1.0.0`. При выпуске workflow обновляет
-версию в `pyproject.toml` и журнал изменений и отправляет коммит с аннотированным
-тегом одной операцией. Для установки конкретного выпуска добавьте `@vX.Y.Z` к Git URL.
+версию в `pyproject.toml` и `CHANGELOG.md` и отправляет коммит с аннотированным
+тегом одной операцией. Если с последнего тега были только изменения документации
+или CI, новый выпуск пропускается. Для установки конкретного выпуска добавьте
+`@vX.Y.Z` к Git URL.
 
 ```bash
 # Имя листа, включая числовое имя; индекс начинается с нуля
