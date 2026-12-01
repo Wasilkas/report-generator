@@ -2,6 +2,8 @@
 
 import pandas as pd
 
+from ..core.counts import excel_scalar
+
 
 def write_literal_table(
     writer: pd.ExcelWriter,
@@ -22,3 +24,7 @@ def write_literal_table(
             # openpyxl infers formulas and Excel error types from literal strings.
             if cell.data_type in ('f', 'e') and isinstance(cell.value, str):
                 cell.data_type = 's'
+            elif cell.data_type == 'n':
+                exact = excel_scalar(cell.value)
+                if isinstance(exact, str):
+                    cell.value = exact

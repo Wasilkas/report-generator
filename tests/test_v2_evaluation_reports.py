@@ -5,6 +5,7 @@ import csv
 import pandas as pd
 import pytest
 from openpyxl import load_workbook
+from openpyxl.comments import Comment
 
 from report_generator import v2
 
@@ -307,8 +308,11 @@ def test_exact_large_training_counts_survive_filter_and_workbook_replay(tmp_path
     threshold = 9007199254740993
     frame = dashboard().iloc[:2].set_index('Класс')
     source = tmp_path / 'dashboard.xlsx'
-    v2.write_candidate_workbook(source, frame, {})
     counts = {'001': threshold, '=rare': threshold - 1}
+    frame[TRAIN] = list(counts.values())
+    v2.write_candidate_workbook(source, frame, {})
+    direct = v2.read_metrics_table(source)
+    assert [v2.training_count(x) for x in direct.frame[TRAIN]] == list(counts.values())
     v2.apply_training_counts(frame, source, counts)
     v2.annotate_population_counts(
         source, {'candidate': v2.PopulationEvidence(counts={'train': counts})}
@@ -419,3 +423,26 @@ def test_business_count_differences_and_sums_do_not_round_neighboring_counts(tmp
         assert int(next(row for row in rows if row[0] == '001')[column]) == observed
         assert int(next(row for row in rows if row[0] == 'Среднее')[column]) == total
     book.close()
+
+
+def test_count_retry_preserves_existing_worksheet_annotations(tmp_path):
+    frame = dashboard().iloc[:1].set_index('Класс')
+    source = tmp_path / 'candidate.xlsx'
+    v2.write_candidate_workbook(source, frame, {})
+    book = load_workbook(source)
+    for sheet in book:
+        sheet['A1'].comment = Comment(sheet.title, 'Reviewer')
+        sheet.sheet_properties.tabColor = 'FF0000'
+    book.save(source)
+    book.close()
+    v2.apply_training_counts(frame, source, None)
+    v2.apply_training_counts(frame, source, {'001': 30})
+    book = load_workbook(source)
+    try:
+        assert book.sheetnames == ['Classes', 'Summary']
+        for sheet in book:
+            assert sheet['A1'].comment.text == sheet.title
+            assert sheet['A1'].comment.author == 'Reviewer'
+            assert sheet.sheet_properties.tabColor.rgb == '00FF0000'
+    finally:
+        book.close()

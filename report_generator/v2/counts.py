@@ -117,7 +117,8 @@ def _clear_dashboard_diagnostics(workbook: Workbook) -> None:
     if ISSUES_SHEET not in workbook and UNKNOWN_SHEET not in workbook:
         return
     dashboard = workbook.worksheets[0]
-    comment = dashboard.cell(1, 1).comment
+    marker = workbook[ISSUES_SHEET]['A1'].comment if ISSUES_SHEET in workbook else None
+    comment = marker or dashboard.cell(1, 1).comment
     if (
         comment is None
         or comment.author != _COUNT_COMMENT_AUTHOR
@@ -145,7 +146,9 @@ def _clear_dashboard_diagnostics(workbook: Workbook) -> None:
                 sheet.sheet_properties.tabColor = None
 
 
-def _write_count_issues(workbook: Workbook, partitions: Sequence[CountPartition]) -> None:
+def _write_count_issues(
+    workbook: Workbook, partitions: Sequence[CountPartition], *, preserve_annotations: bool = False
+) -> None:
     issues = [issue for partition in partitions for issue in partition.issues]
     if not issues:
         return
@@ -174,6 +177,12 @@ def _write_count_issues(workbook: Workbook, partitions: Sequence[CountPartition]
             sheet.auto_filter.ref = sheet.dimensions
             sheet.column_dimensions['A'].width = 28
             sheet.column_dimensions['B'].width = 30
+        elif preserve_annotations and (
+            sheet.cell(1, 1).comment is not None or sheet.sheet_properties.tabColor is not None
+        ):
+            # A user annotation takes precedence; the active issue sheet carries the warning.
+            if sheet is workbook.worksheets[0]:
+                issue_sheet['A1'].comment = Comment(warning, _COUNT_COMMENT_AUTHOR)
         else:
             sheet.cell(1, 1).comment = Comment(warning, _COUNT_COMMENT_AUTHOR)
             sheet.sheet_properties.tabColor = 'FFEB9C'
@@ -250,7 +259,7 @@ def apply_training_counts(
             if label in counts_by_class:
                 value = counts_by_class[label]
                 sheet.cell(row, col).value = 'NA' if value is None else excel_scalar(value)
-        _write_count_issues(workbook, [partition])
+        _write_count_issues(workbook, [partition], preserve_annotations=True)
         with staged_outputs([path]) as (output,):
             workbook.save(output)
     finally:
