@@ -15,8 +15,11 @@ def output(*args: str) -> str:
 
 
 def remote_ref(ref: str) -> str:
-    line = output('git', 'ls-remote', '--refs', 'origin', ref)
-    return line.split()[0] if line else ''
+    for row in output('git', 'ls-remote', '--refs', 'origin', ref).splitlines():
+        object_id, name = row.split('\t')
+        if name == ref:
+            return object_id
+    return ''
 
 
 def require_clean_main() -> None:
