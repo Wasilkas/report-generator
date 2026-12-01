@@ -157,7 +157,10 @@ of an existing annotated workbook continues to return its original bytes.
 `staged_outputs(paths, *, inputs=(), overwrite=False)` yields a tuple of temporary
 `Path` objects in destination order. Each path is inside a private staging directory
 beside its destination and retains the destination suffix. Write and close every file
-before leaving the context. To publish annotated reports, build the pair in private
+before leaving the context. Each yielded path must hold an independent regular file.
+Use separate scratch space for writers that create sidecars, temporary files or their
+own publication journals. Include each intended sidecar in the destination list.
+To publish annotated reports, build the pair in private
 scratch space, annotate and validate both books there, and copy each finished file
 to its corresponding staged path. An exception in the context discards the staged
 work. Successful exit publishes the completed files. Each destination must be

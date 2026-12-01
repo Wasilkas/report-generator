@@ -2,10 +2,11 @@
 
 import hashlib
 import os
+import re
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
-from shutil import copymode
+from shutil import copymode, rmtree
 
 
 def _aliases(left: Path, right: Path) -> bool:
@@ -100,6 +101,11 @@ def staged_outputs(
     targets = [path.resolve() for path in destinations]
     sources = [Path(path).resolve() for path in inputs]
     for index, target in enumerate(targets):
+        if any(
+            re.fullmatch(r'\.report-generator-[0-9a-f]{64}-[0-9]+', part)
+            for part in target.parts[:-1]
+        ):
+            raise ValueError('Run workbook writers in separate scratch space before staging')
         if any(_aliases(target, source) for source in sources):
             raise ValueError(f'Output must not alias an input workbook: {target}')
         if any(_aliases(target, other) for other in targets[:index]):
@@ -134,12 +140,28 @@ def staged_outputs(
         for source in staged:
             _clean_stage(source)
             source.parent.mkdir(mode=0o700)
-            stack.callback(_clean_stage, source)
+            # This invocation created the private directory under the publication lock.
+            # Remove its temporary contents even if the caller accidentally adds sidecars.
+            stack.callback(rmtree, source.parent)
 
         yield tuple(staged)
+        occupied = set()
+        for path in [*sources, *targets]:
+            if path.exists():
+                identity = path.stat()
+                occupied.add((identity.st_dev, identity.st_ino))
         for source in staged:
             if source.is_symlink() or not source.is_file():
                 raise ValueError(f'Staged output must be a regular file: {source}')
+            if any(entry != source for entry in source.parent.iterdir()):
+                raise ValueError(f'Staging directory contains additional outputs: {source.parent}')
+            identity = source.stat()
+            key = (identity.st_dev, identity.st_ino)
+            if key in occupied:
+                raise ValueError(
+                    f'Staged output must not alias an input or another output: {source}'
+                )
+            occupied.add(key)
         published: list[tuple[Path, Path | None]] = []
         try:
             for source, target in zip(staged, targets, strict=True):

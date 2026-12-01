@@ -117,6 +117,30 @@ def test_schema_owner_validator_runs_before_fingerprint_comparison():
         original_workbook(package(parts), FORMAT, validator)
 
 
+@pytest.mark.parametrize('encoding', ['utf-16-le', 'utf-16-be'])
+def test_historical_utf16_manifests_without_metadata(encoding):
+    original, _, _ = characterized()
+    with ZipFile(io.BytesIO(original)) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    for path in ('[Content_Types].xml', '_rels/.rels'):
+        document = ET.tostring(ET.fromstring(parts[path]), encoding='unicode')
+        parts[path] = ('\ufeff<?xml version="1.0" encoding="UTF-16"?>' + document).encode(encoding)
+    historical = package(parts)
+    assert read_metadata(historical, FORMAT) is None
+    assert original_workbook_layers(historical, [(FORMAT, None)]) == historical
+
+
+def test_utf16_manifest_rejects_doctype():
+    original, _, _ = characterized()
+    with ZipFile(io.BytesIO(original)) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    path = '[Content_Types].xml'
+    document = ET.tostring(ET.fromstring(parts[path]), encoding='unicode')
+    parts[path] = ('<!DOCTYPE Types>' + document).encode('utf-16')
+    with pytest.raises(ValueError, match='DTDs or entities'):
+        read_metadata(package(parts), FORMAT)
+
+
 @pytest.mark.parametrize(
     'part,override,relationship',
     [

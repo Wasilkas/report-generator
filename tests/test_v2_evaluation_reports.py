@@ -1,6 +1,9 @@
 """Standalone rendering across the lexical, population, and package boundaries."""
 
 import csv
+from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 
 import pandas as pd
 import pytest
@@ -158,12 +161,16 @@ def test_staged_pair_publishes_only_after_both_annotations_and_retries(tmp_path)
         raise ValueError('rejected business annotation')
 
     def render(validator):
-        with v2.staged_outputs([dev, biz], inputs=[source], overwrite=True) as staged:
-            v2.build_report_pair(source, source, *staged)
-            originals = tuple(path.read_bytes() for path in staged)
-            annotation(staged[0], IDENTITY, validate=checked_owner)
-            annotation(staged[1], IDENTITY, validate=validator)
-            assert not dev.exists() and biz.read_bytes() == previous
+        with TemporaryDirectory(dir=tmp_path) as directory:
+            scratch = [Path(directory) / path.name for path in (dev, biz)]
+            v2.build_report_pair(source, source, *scratch)
+            originals = tuple(path.read_bytes() for path in scratch)
+            annotation(scratch[0], IDENTITY, validate=checked_owner)
+            annotation(scratch[1], IDENTITY, validate=validator)
+            with v2.staged_outputs([dev, biz], inputs=[source], overwrite=True) as staged:
+                for finished, destination in zip(scratch, staged, strict=True):
+                    copyfile(finished, destination)
+                assert not dev.exists() and biz.read_bytes() == previous
         return originals
 
     with pytest.raises(ValueError, match='rejected business annotation'):
@@ -192,6 +199,42 @@ def test_staged_outputs_no_clobber_and_alias_protection(tmp_path):
     with pytest.raises(FileExistsError), v2.staged_outputs([output]):
         pytest.fail('An existing result must be preserved')
     assert output.read_bytes() == b'finished'
+
+
+@pytest.mark.parametrize('alias', ['input', 'target', 'sibling'])
+def test_completed_stages_must_be_independent(tmp_path, alias):
+    source, first, second = [tmp_path / name for name in ('input', 'first', 'second')]
+    source.write_bytes(b'input')
+    second.write_bytes(b'old')
+    with (
+        pytest.raises(ValueError, match='alias'),
+        v2.staged_outputs([first, second], inputs=[source], overwrite=True) as (one, two),
+    ):
+        one.write_bytes(b'new')
+        two.hardlink_to({'input': source, 'target': second, 'sibling': one}[alias])
+    assert not first.exists()
+    assert source.read_bytes() == b'input'
+    assert second.read_bytes() == b'old'
+
+
+def test_undeclared_sidecar_and_nested_writer_are_rejected_before_publication(tmp_path):
+    destination = tmp_path / 'final.xlsx'
+    with (
+        pytest.raises(ValueError, match='additional outputs'),
+        v2.staged_outputs([destination]) as (stage,),
+    ):
+        stage.write_bytes(b'workbook')
+        stage.with_suffix('.csv').write_bytes(b'sidecar')
+    assert not destination.exists()
+    with (
+        pytest.raises(ValueError, match='scratch space'),
+        v2.staged_outputs([destination]) as (stage,),
+    ):
+        with v2.staged_outputs([stage]):
+            pytest.fail('A nested journal must not be created')
+    with v2.staged_outputs([destination]) as (stage,):
+        stage.write_bytes(b'complete')
+    assert destination.read_bytes() == b'complete'
 
 
 def test_staged_outputs_requires_each_requested_file(tmp_path):

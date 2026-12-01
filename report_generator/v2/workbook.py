@@ -178,17 +178,21 @@ def package_fingerprint(parts: Mapping[str, bytes], format: MetadataFormat) -> s
     return digest.hexdigest()
 
 
-def _read_package_xml(archive: ZipFile, path: str) -> ET.Element:
-    try:
-        return _parse(archive.read(path))
-    except ET.ParseError as error:
-        raise ValueError(f'Invalid workbook XML in {path}') from error
+class _ManifestBuilder(ET.TreeBuilder):
+    """Reject DTDs after the XML parser has identified the manifest encoding."""
+
+    def doctype(self, name: str, pubid: str | None, system: str | None) -> None:
+        raise ValueError('Workbook XML must not contain DTDs or entities')
 
 
 def _manifest(archive: ZipFile, names: list[str], path: str, tag: str) -> ET.Element:
     if names.count(path) != 1:
         raise ValueError(f'Workbook metadata requires exactly one {path}')
-    root = _read_package_xml(archive, path)
+    parser = ET.XMLParser(target=_ManifestBuilder())
+    try:
+        root = ET.fromstring(archive.read(path), parser=parser)  # noqa: S314 - DTDs rejected above
+    except ET.ParseError as error:
+        raise ValueError(f'Invalid workbook XML in {path}') from error
     if root.tag != tag:
         raise ValueError(f'Invalid workbook metadata manifest root in {path}')
     return root
@@ -259,7 +263,10 @@ def read_metadata(
     with ZipFile(io.BytesIO(content)) as archive:
         if not _has_metadata(archive, format):
             return None
-        root = _read_package_xml(archive, format.path)
+        try:
+            root = _parse(archive.read(format.path))
+        except ET.ParseError as error:
+            raise ValueError(f'Invalid workbook XML in {format.path}') from error
         parts = {name: archive.read(name) for name in archive.namelist()}
     if (
         root.tag != f'{{{format.namespace}}}{format.root_name}'
