@@ -338,3 +338,15 @@ def test_unavailable_values_and_verdicts_render_na_without_fill(tmp_path: Path) 
         assert cell.value == 'NA'
         assert cell.fill.fill_type is None
     assert sheet.cell(row=2, column=EXPECTED_HEADERS.index('TP новая') + 1).value == 0
+
+
+def test_formula_like_class_is_readable_as_text(tmp_path, excluded, methodology):
+    path = tmp_path / 'comparison.xlsx'
+    write_comparison_workbook(pd.DataFrame([_row('=part')]), excluded, methodology, path)
+    for data_only in (False, True):
+        workbook = load_workbook(path, data_only=data_only)
+        try:
+            cell = workbook['Сравнение']['A2']
+            assert (cell.value, cell.data_type) == ('=part', 's')
+        finally:
+            workbook.close()

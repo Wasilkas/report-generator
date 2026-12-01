@@ -12,6 +12,8 @@ import pandas as pd
 from openpyxl.styles import Font, PatternFill  # type: ignore[import-untyped]
 from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
 
+from .tables import write_literal_table
+
 COMPARISON_SHEET = 'Сравнение'
 
 POOLED_LABEL = 'Итого'
@@ -183,7 +185,7 @@ def write_comparison_workbook(
     path.parent.mkdir(parents=True, exist_ok=True)
     with pd.ExcelWriter(path, engine='openpyxl') as writer:
         for title, frame in written.items():
-            frame.to_excel(writer, sheet_name=title, index=False, na_rep=MISSING_VALUE)
+            write_literal_table(writer, title, frame, index=False, na_rep=MISSING_VALUE)
         for title, frame in written.items():
             bold_last_row = pooled_row_present and title == COMPARISON_SHEET
             _style_sheet(writer.sheets[title], frame, bold_last_row=bold_last_row)
