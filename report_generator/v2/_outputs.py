@@ -49,10 +49,18 @@ def _digest(path: Path) -> str:
 
 
 def _clean_stage(source: Path) -> None:
-    for name in (source.name, 'previous', 'exclusive.sha256'):
+    for name in _stage_files(source):
         (source.parent / name).unlink(missing_ok=True)
     if source.parent.exists():
         source.parent.rmdir()
+
+
+def _stage_files(source: Path) -> set[str]:
+    names = {source.name, 'previous', 'exclusive.sha256'}
+    if os.name == 'nt':
+        # A writer working on this staged output locks its private directory.
+        names.add('.report-generator.lock')
+    return names
 
 
 def _recover_partial_creation(targets: list[Path], staged: list[Path]) -> None:
@@ -81,11 +89,16 @@ def _recover_partial_creation(targets: list[Path], staged: list[Path]) -> None:
 
 @contextmanager
 def staged_outputs(
-    paths: Sequence[Path], *, inputs: Sequence[Path] = (), overwrite: bool = True
-) -> Iterator[list[Path]]:
-    """Render a complete set, then publish with per-file atomic replacement."""
-    targets = [Path(path).resolve() for path in paths]
-    sources = [path.resolve() for path in inputs]
+    paths: Sequence[str | Path], *, inputs: Sequence[str | Path] = (), overwrite: bool = False
+) -> Iterator[tuple[Path, ...]]:
+    """Yield staging paths in destination order and publish after a successful exit.
+
+    Existing outputs require explicit overwrite. Inputs and outputs must be distinct.
+    Publication is atomic per file, so a reader can observe an incomplete set.
+    """
+    destinations = [Path(path) for path in paths]
+    targets = [path.resolve() for path in destinations]
+    sources = [Path(path).resolve() for path in inputs]
     for index, target in enumerate(targets):
         if any(_aliases(target, source) for source in sources):
             raise ValueError(f'Output must not alias an input workbook: {target}')
@@ -101,6 +114,10 @@ def staged_outputs(
     with ExitStack() as stack:
         for directory in sorted({target.parent for target in targets}):
             stack.enter_context(_directory_lock(directory))
+        if not overwrite:
+            for path in destinations:
+                if path.is_symlink() and not path.exists():
+                    raise FileExistsError(f'Output already exists: {path}; use overwrite=True')
         for target in targets:
             if target.exists() and not target.is_file():
                 raise IsADirectoryError(target)
@@ -108,9 +125,7 @@ def staged_outputs(
             if source.parent.is_symlink():
                 raise ValueError(f'Staging path must not be a symlink: {source.parent}')
             if source.parent.exists() and any(
-                entry.is_symlink()
-                or not entry.is_file()
-                or entry.name not in {source.name, 'previous', 'exclusive.sha256'}
+                entry.is_symlink() or not entry.is_file() or entry.name not in _stage_files(source)
                 for entry in source.parent.iterdir()
             ):
                 raise ValueError(f'Unrecognized staging directory contents: {source.parent}')
@@ -121,7 +136,10 @@ def staged_outputs(
             source.parent.mkdir(mode=0o700)
             stack.callback(_clean_stage, source)
 
-        yield staged
+        yield tuple(staged)
+        for source in staged:
+            if source.is_symlink() or not source.is_file():
+                raise ValueError(f'Staged output must be a regular file: {source}')
         published: list[tuple[Path, Path | None]] = []
         try:
             for source, target in zip(staged, targets, strict=True):

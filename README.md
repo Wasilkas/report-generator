@@ -206,6 +206,9 @@ DevReportBuilder(
 аннотированной книги отвергаются по SHA-256.
 Параметр `placement="bottom"` размещает баннер под содержимым каждого листа, не сдвигая
 исходные ячейки, и принимает ссылки `banner_links` и колонтитул печати `page_footer`.
+У исторической книги без метаданных `read_metadata` возвращает `None`. Если XML-часть,
+её тип содержимого или связь в пакете утеряны, чтение выдаёт `ValueError`.
+При восстановлении вложенных аннотаций проверяется каждый указанный слой.
 
 Чтобы получить оба отчёта, передайте пути к дашбордам или готовые таблицы в
 `build_report_pair`. Порог `min_train_count` берётся из конфигурации.
@@ -223,6 +226,25 @@ issues = build_report_pair(
     Path("report_dev.xlsx"), Path("report_business.xlsx"),
 )
 ```
+
+Если перед публикацией нужно аннотировать оба отчёта, подготовьте их во временном
+каталоге. Например, для готовых книг в `scratch/` публикация выглядит так.
+
+```python
+from pathlib import Path
+from shutil import copyfile
+
+from report_generator.v2 import staged_outputs
+
+outputs = [Path("report_dev.xlsx"), Path("report_business.xlsx")]
+with staged_outputs(outputs, inputs=["model_new.xlsx", "model_prod.xlsx"]) as staged:
+    for path, stage in zip(outputs, staged, strict=True):
+        copyfile(Path("scratch") / path.name, stage)
+```
+
+Публикация начинается после успешного выхода из блока. По умолчанию существующий
+отчёт вызывает `FileExistsError`. Для замены передайте `overwrite=True`. Замена
+каждого файла атомарна, но читатель может увидеть первый новый отчёт до появления второго.
 
 Контракт таблиц, CSV, популяций и восстановления исходных книг приведён в
 [справочнике API](docs/plans/shared-extraction/api.md).

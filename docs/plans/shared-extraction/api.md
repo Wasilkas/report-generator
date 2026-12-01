@@ -47,8 +47,12 @@ existing custom XML envelope. `annotate_workbook(path, *, banner_lines, metadata
 format, validate=None)` adds literal text banners, adapts worksheet coordinates and
 associated OOXML references, and embeds the original ZIP bytes. `metadata_texts` maps
 XML local names to caller-serialized text; the package owns `original` and the
-`package_sha256` attribute. `read_metadata(content, format, validate=None)` checks the
-envelope, fingerprint presence, optional caller schema validation and complete package
+`package_sha256` attribute. `read_metadata(content, format, validate=None)` returns
+`None` if the optional part, its content type override and its root relationship are
+all absent. If any is present, all three must agree. Each must occur once, the override
+must declare `application/xml`, and the internal custom XML relationship must use the
+format's ID (with underscores appended to avoid occupied IDs). The reader then checks
+the envelope, fingerprint presence, optional caller schema and complete package
 fingerprint in that order. `original_workbook(content, format, validate=None)` recovers
 the exact original bytes. `package_fingerprint(parts, format)` retains the existing
 algorithm over sorted part names and SHA-256 digests, excluding only its own attribute.
@@ -150,9 +154,21 @@ The consumer can then update the five affected type expectations and check
 the remaining cells and layout against their original observations. Recovery
 of an existing annotated workbook continues to return its original bytes.
 
-Multi-file writers render to temporary siblings before publishing and reject
-aliases between destinations. The pair also rejects outputs pointing to its
-source tables, dashboard files or supplied YAML, including hard links and symlinks.
+`staged_outputs(paths, *, inputs=(), overwrite=False)` yields a tuple of temporary
+`Path` objects in destination order. Each path is inside a private staging directory
+beside its destination and retains the destination suffix. Write and close every file
+before leaving the context. To publish annotated reports, build the pair in private
+scratch space, annotate and validate both books there, and copy each finished file
+to its corresponding staged path. An exception in the context discards the staged
+work. Successful exit publishes the completed files. Each destination must be
+distinct from every other destination and every supplied input, including hard links
+and symlinks. Pass the original dashboard and configuration paths in `inputs` when
+a caller performs additional processing around `build_report_pair`.
+
+The default protects existing destinations. Pass `overwrite=True` to replace them.
+If publication raises an exception, the writer attempts to roll back the files it
+already published. Concurrent readers can see a partially published set even when
+all files eventually succeed.
 
 A process-lifetime OS lock coordinates writers sharing a destination directory.
 On Windows the lock uses a reserved empty file named `.report-generator.lock`.
@@ -161,7 +177,8 @@ replacement is atomic individually. Repeat the write with the original paths,
 in their original order, and the same overwrite setting. For a partially created
 no-overwrite set, a retry checks the staging hard link and SHA-256 of every
 existing artifact before removing it and rebuilding the set. An unrelated or
-edited output still raises FileExistsError. For overwrite, the retry renders
+edited output still raises `FileExistsError`. A completely published no-overwrite
+set also raises `FileExistsError` on retry. For overwrite, the retry renders
 and replaces the whole set. Temporary staging directories have the reserved
 prefix `.report-generator-` and reside beside their destinations.
 

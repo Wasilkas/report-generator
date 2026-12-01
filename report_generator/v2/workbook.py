@@ -8,10 +8,11 @@ import base64
 import hashlib
 import io
 import math
+import posixpath
 import re
 import unicodedata
 import weakref
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
@@ -177,14 +178,88 @@ def package_fingerprint(parts: Mapping[str, bytes], format: MetadataFormat) -> s
     return digest.hexdigest()
 
 
+def _read_package_xml(archive: ZipFile, path: str) -> ET.Element:
+    try:
+        return _parse(archive.read(path))
+    except ET.ParseError as error:
+        raise ValueError(f'Invalid workbook XML in {path}') from error
+
+
+def _manifest(archive: ZipFile, names: list[str], path: str, tag: str) -> ET.Element:
+    if names.count(path) != 1:
+        raise ValueError(f'Workbook metadata requires exactly one {path}')
+    root = _read_package_xml(archive, path)
+    if root.tag != tag:
+        raise ValueError(f'Invalid workbook metadata manifest root in {path}')
+    return root
+
+
+def _metadata_relationship_id(format: MetadataFormat, used: Container[str]) -> str:
+    identity_id = format.relationship_id
+    while identity_id in used:
+        identity_id += '_'
+    return identity_id
+
+
+def _has_metadata(archive: ZipFile, format: MetadataFormat) -> bool:
+    names = archive.namelist()
+    types = _manifest(archive, names, '[Content_Types].xml', f'{{{_C}}}Types')
+    root_rels = _manifest(archive, names, '_rels/.rels', f'{{{_P}}}Relationships')
+    part_name = '/' + format.path
+
+    def targets_part(value: str) -> bool:
+        # A relationship in _rels/.rels resolves relative to the package root.
+        path = value.partition('#')[0].partition('?')[0]
+        return value in (format.path, part_name) or (
+            posixpath.normpath('/' + path.lstrip('/')) == part_name
+        )
+
+    overrides = [entry for entry in types if targets_part(entry.get('PartName', ''))]
+    relationships = [entry for entry in root_rels if targets_part(entry.get('Target', ''))]
+    count = names.count(format.path)
+    if not (count or overrides or relationships):
+        return False
+    if count != 1 or len(overrides) != 1 or len(relationships) != 1:
+        raise ValueError(
+            f'Inconsistent workbook metadata for {format.path}: expected one part, '
+            'one content type override and one package relationship'
+        )
+    override = overrides[0]
+    if (
+        override.tag != f'{{{_C}}}Override'
+        or override.get('PartName') != part_name
+        or override.get('ContentType') != 'application/xml'
+    ):
+        raise ValueError(f'Invalid workbook metadata content type override for {format.path}')
+    relationship = relationships[0]
+    target = relationship.get('Target', '')
+    used = {entry.get('Id') for entry in root_rels if entry is not relationship}
+    if (
+        relationship.tag != f'{{{_P}}}Relationship'
+        or relationship.get('Type') != _R + '/customXml'
+        or relationship.get('TargetMode', 'Internal') != 'Internal'
+        or (
+            target not in (format.path, part_name)
+            and (
+                target.startswith('//')
+                or urlsplit(target).scheme
+                or posixpath.normpath(target.lstrip('/')) != format.path
+            )
+        )
+        or relationship.get('Id') != _metadata_relationship_id(format, used)
+    ):
+        raise ValueError(f'Invalid workbook metadata relationship for {format.path}')
+    return True
+
+
 def read_metadata(
     content: bytes, format: MetadataFormat, validate: MetadataValidator | None = None
 ) -> ET.Element | None:
     """Read and authenticate caller metadata; validation precedes fingerprint comparison."""
     with ZipFile(io.BytesIO(content)) as archive:
-        if format.path not in archive.namelist():
+        if not _has_metadata(archive, format):
             return None
-        root = _parse(archive.read(format.path))
+        root = _read_package_xml(archive, format.path)
         parts = {name: archive.read(name) for name in archive.namelist()}
     if (
         root.tag != f'{{{format.namespace}}}{format.root_name}'
@@ -615,10 +690,7 @@ def _add_metadata(
     )
     entries['[Content_Types].xml'] = _xml(types)
     root_rels = _parse(entries['_rels/.rels'])
-    used = {element.attrib['Id'] for element in root_rels}
-    identity_id = format.relationship_id
-    while identity_id in used:
-        identity_id += '_'
+    identity_id = _metadata_relationship_id(format, {element.attrib['Id'] for element in root_rels})
     ET.SubElement(
         root_rels,
         f'{{{_P}}}Relationship',
@@ -984,7 +1056,7 @@ def annotate_workbook(
     _add_metadata(entries, metadata_texts, original, format)
     if validate is not None:
         validate(_parse(entries[format.path]))
-    with staged_outputs([destination]) as (output,):
+    with staged_outputs([destination], overwrite=True) as (output,):
         with ZipFile(output, 'w', compression=ZIP_DEFLATED) as archive:
             for filename, content in entries.items():
                 archive.writestr(filename, content)

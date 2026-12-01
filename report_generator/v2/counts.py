@@ -225,7 +225,7 @@ def annotate_population_counts(
     workbook = load_workbook(BytesIO(original_workbook_layers(path.read_bytes(), layers)))
     try:
         _write_populations(workbook, populations)
-        with staged_outputs([path]) as (output,):
+        with staged_outputs([path], overwrite=True) as (output,):
             workbook.save(output)
     finally:
         workbook.close()
@@ -260,7 +260,7 @@ def apply_training_counts(
                 value = counts_by_class[label]
                 sheet.cell(row, col).value = 'NA' if value is None else excel_scalar(value)
         _write_count_issues(workbook, [partition], preserve_annotations=True)
-        with staged_outputs([path]) as (output,):
+        with staged_outputs([path], overwrite=True) as (output,):
             workbook.save(output)
     finally:
         workbook.close()
