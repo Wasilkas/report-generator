@@ -120,6 +120,25 @@ filename stems to their paths. Stems must be distinct.
 All class labels, including `001`, `#N/A` and `=part`, are written as literal
 strings. The comparison workbook previously allowed Excel to interpret a leading
 equals sign as a formula. Its writer now forces the class column to text.
+This changes a reader-visible cell type on historical evaluations with a
+formula-like class. The pinned CY fixture with class `=part` records a formula
+without a cached value in the following cells. The structured writers store
+the actual class as text in every one of them.
+
+| Historical output | Affected cells |
+| --- | --- |
+| Statistical comparison | `Сравнение!A3` |
+| Candidate-only evaluation | `Classes!A3` |
+| Single-model evaluation | `per_class!A3`, `confusion_matrix!C1`, `confusion_matrix!A3` |
+
+The historical alias, population and identity edits preserve the statistical
+cell's formula type. Its stored value in data-only mode is missing. The new
+cell reads as `=part` in both modes. Keep the existing consumer fixture and
+dependency pin until the literal-label correction is reviewed explicitly.
+The consumer can then update the five affected type expectations and check
+the remaining cells and layout against their original observations. Recovery
+of an existing annotated workbook continues to return its original bytes.
+
 Multi-file writers render to temporary siblings before publishing and reject
 aliases between destinations. The pair also rejects outputs pointing to its
 source tables, dashboard files or supplied YAML, including hard links and symlinks.
