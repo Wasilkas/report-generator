@@ -2,6 +2,43 @@
 
 <!-- version list -->
 
+## v0.4.0 (2026-12-01)
+
+### Bug Fixes
+
+- Preserve exact counts and existing worksheet annotations on replay
+  ([#8](https://github.com/Wasilkas/report-generator/pull/8),
+  [`b62e248`](https://github.com/Wasilkas/report-generator/commit/b62e248bdb1f933816f37ef561e1e32f905d08d8))
+
+- Preserve literal class labels in evaluation worksheets
+  ([#8](https://github.com/Wasilkas/report-generator/pull/8),
+  [`b62e248`](https://github.com/Wasilkas/report-generator/commit/b62e248bdb1f933816f37ef561e1e32f905d08d8))
+
+- **reporting**: Retain exact populations and recover interrupted writes
+  ([#8](https://github.com/Wasilkas/report-generator/pull/8),
+  [`b62e248`](https://github.com/Wasilkas/report-generator/commit/b62e248bdb1f933816f37ef561e1e32f905d08d8))
+
+### Documentation
+
+- Clarify integer storage for exact workbook replay
+  ([#8](https://github.com/Wasilkas/report-generator/pull/8),
+  [`b62e248`](https://github.com/Wasilkas/report-generator/commit/b62e248bdb1f933816f37ef561e1e32f905d08d8))
+
+- Record formula-like label compatibility for report migration
+  ([#8](https://github.com/Wasilkas/report-generator/pull/8),
+  [`b62e248`](https://github.com/Wasilkas/report-generator/commit/b62e248bdb1f933816f37ef561e1e32f905d08d8))
+
+### Features
+
+- Render evaluation and paired reports from scientific tables
+  ([#8](https://github.com/Wasilkas/report-generator/pull/8),
+  [`b62e248`](https://github.com/Wasilkas/report-generator/commit/b62e248bdb1f933816f37ef561e1e32f905d08d8))
+
+- **reporting**: Render evaluation and paired reports from scientific tables
+  ([#8](https://github.com/Wasilkas/report-generator/pull/8),
+  [`b62e248`](https://github.com/Wasilkas/report-generator/commit/b62e248bdb1f933816f37ef561e1e32f905d08d8))
+
+
 ## v0.3.2 (2026-12-01)
 
 ### Bug Fixes
