@@ -68,9 +68,9 @@ See [the architecture record](architecture.json), [the ordered plan](plan.md), a
 
 `report_generator.v2.write_literal_table(writer, name, frame, *, index, na_rep='')`
 creates a new worksheet in a pandas openpyxl writer. It preserves strings such as
-`=part`, `#N/A` and `001` in data, row labels and headers. Numeric metric cells
-retain their numeric type. The statistical comparison writer uses this behavior
-for class labels. Ordinary and data-only XLSX readers see the same class name.
+`=part`, `#N/A` and `001` in data, row labels and headers. Numeric cells retain their numeric type up to Excel’s precision limit.
+Integers longer than 15 decimal digits are stored as decimal text. The
+statistical comparison writer uses the same label handling. Ordinary and data-only XLSX readers see the same class name.
 
 ## Paired reports and training populations
 
