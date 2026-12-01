@@ -63,3 +63,11 @@ before schema recovery or reannotation can use its embedded historical metric ce
 
 See [the architecture record](architecture.json), [the ordered plan](plan.md), and
 [dated verification evidence](evidence-20261012.md).
+
+### Literal evaluation tables
+
+`report_generator.v2.write_literal_table(writer, name, frame, *, index, na_rep='')`
+creates a new worksheet in a pandas openpyxl writer. It preserves strings such as
+`=part`, `#N/A` and `001` in data, row labels and headers. Numeric metric cells
+retain their numeric type. The statistical comparison writer uses this behavior
+for class labels. Ordinary and data-only XLSX readers see the same class name.
