@@ -114,7 +114,7 @@ worksheets to an existing report using the supplied count partitions in order.
 It returns before opening the path if there are no issues. Otherwise it restores
 the supplied metadata layers, preserves existing cell values, styles, comments
 and tab colors, and activates `Report issues`. A collision with either diagnostic
-worksheet name raises `ValueError` and leaves the file intact.
+worksheet name, regardless of case, raises `ValueError` and leaves the file intact.
 
 `apply_training_counts(frame, path, counts, *, model='model', layers=())`
 applies the same rules to an indexed dashboard and its first worksheet. It

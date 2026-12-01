@@ -97,7 +97,9 @@ def test_annotate_count_issues_recovers_layers_and_preserves_worksheet_annotatio
         book.close()
 
 
-@pytest.mark.parametrize('title', ['Report issues', 'Unknown training count'])
+@pytest.mark.parametrize(
+    'title', ['Report issues', 'Unknown training count', 'report issues', 'UNKNOWN TRAINING COUNT']
+)
 def test_annotate_count_issues_rejects_reserved_worksheets_before_publication(tmp_path, title):
     path = tmp_path / 'report.xlsx'
     workbook = Workbook()

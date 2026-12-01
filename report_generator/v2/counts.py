@@ -152,8 +152,9 @@ def _write_count_issues(
     issues = [issue for partition in partitions for issue in partition.issues]
     if not issues:
         return
+    existing_titles = {name.lower() for name in workbook.sheetnames}
     for title in (UNKNOWN_SHEET, ISSUES_SHEET):
-        if title in workbook.sheetnames:
+        if title.lower() in existing_titles:
             raise ValueError(f'Reserved count diagnostics worksheet already exists: {title}')
     unknown_sheet = workbook.create_sheet(UNKNOWN_SHEET)
     unknown = pd.concat([p.unknown for p in partitions if p.issues], ignore_index=True, sort=False)
