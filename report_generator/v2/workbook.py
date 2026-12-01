@@ -11,7 +11,7 @@ import math
 import re
 import unicodedata
 import weakref
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
@@ -22,6 +22,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl.formula.tokenizer import Tokenizer
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
+
+from ._outputs import staged_outputs
 
 _S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 _R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
@@ -213,6 +215,79 @@ def original_workbook(
     if original is None:
         raise ValueError('Workbook identity metadata has no original content')
     return base64.b64decode(original, validate=True)
+
+
+MetadataLayer = tuple[MetadataFormat, MetadataValidator | None]
+
+
+def original_workbook_layers(content: bytes, layers: Sequence[MetadataLayer]) -> bytes:
+    """Verify and unwrap caller-defined optional envelopes, outermost first."""
+    for format, validate in layers:
+        content = original_workbook(content, format, validate)
+    return content
+
+
+def _literal_groups(root: ET.Element) -> Iterator[list[ET.Element]]:
+    drawing = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+    chart = 'http://schemas.openxmlformats.org/drawingml/2006/chart'
+    for node in root.iter():
+        if node.tag in (f'{{{_S}}}si', f'{{{_S}}}is'):
+            yield list(node.iter(f'{{{_S}}}t'))
+        elif (
+            node.tag == f'{{{_S}}}c' and node.get('t') == 'str' and node.find(f'{{{_S}}}f') is None
+        ):
+            yield list(node.iter(f'{{{_S}}}v'))
+        elif node.tag == f'{{{drawing}}}p':
+            yield list(node.iter(f'{{{drawing}}}t'))
+        elif node.tag == f'{{{chart}}}strCache':
+            for value in node.iter(f'{{{chart}}}v'):
+                yield [value]
+
+
+def _display_parts(entries: Mapping[str, bytes]) -> Iterator[tuple[str, ET.Element]]:
+    for name, content in entries.items():
+        if name == 'xl/sharedStrings.xml' or (
+            name.endswith('.xml')
+            and name.startswith(('xl/worksheets/', 'xl/drawings/', 'xl/charts/'))
+        ):
+            yield name, _parse(content)
+
+
+def workbook_display_labels(content: bytes) -> tuple[str, ...]:
+    """Collect distinct displayed literals in document order for caller alias selection."""
+    with ZipFile(io.BytesIO(content)) as archive:
+        entries = {name: archive.read(name) for name in archive.namelist()}
+    return tuple(
+        dict.fromkeys(
+            ''.join(node.text or '' for node in group)
+            for _, root in _display_parts(entries)
+            for group in _literal_groups(root)
+            if group
+        )
+    )
+
+
+def _replace_display_labels(entries: dict[str, bytes], labels: Mapping[str, str]) -> None:
+    if any(not isinstance(key, str) or not isinstance(value, str) for key, value in labels.items()):
+        raise ValueError('Display labels must map text to text')
+    sources: dict[str, str] = {}
+    for name, root in _display_parts(entries):
+        changed = False
+        for group in _literal_groups(root):
+            if not group:
+                continue
+            original = ''.join(node.text or '' for node in group)
+            display = labels.get(original, original)
+            if sources.setdefault(display, original) != original:
+                raise ValueError(f'Display label collision for {display!r}')
+            if display != original:
+                group[0].text = display
+                group[0].set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
+                for node in group[1:]:
+                    node.text = ''
+                changed = True
+        if changed:
+            entries[name] = _xml(root)
 
 
 def _coordinate(value: str, shift: int) -> str:
@@ -835,6 +910,7 @@ def annotate_workbook(
     placement: Literal['top', 'bottom'] = 'top',
     banner_links: Sequence[str | None] | None = None,
     page_footer: str | None = None,
+    display_labels: Mapping[str, str] | None = None,
 ) -> None:
     """Prepend literal banners while preserving OOXML coordinates and original bytes.
 
@@ -871,6 +947,8 @@ def annotate_workbook(
     original = original_workbook(destination.read_bytes(), format, validate)
     with ZipFile(io.BytesIO(original)) as archive:
         entries = {info.filename: archive.read(info.filename) for info in archive.infolist()}
+    if display_labels:
+        _replace_display_labels(entries, display_labels)
     workbook = _parse(entries['xl/workbook.xml'])
     relationships = _parse(entries['xl/_rels/workbook.xml.rels'])
     targets = {element.attrib['Id']: element.attrib['Target'] for element in relationships}
@@ -904,8 +982,9 @@ def annotate_workbook(
         entries['xl/workbook.xml'] = _xml(workbook)
         _shift_related_parts(entries, sheets, shift)
     _add_metadata(entries, metadata_texts, original, format)
-    output = io.BytesIO()
-    with ZipFile(output, 'w', compression=ZIP_DEFLATED) as archive:
-        for filename, content in entries.items():
-            archive.writestr(filename, content)
-    destination.write_bytes(output.getvalue())
+    if validate is not None:
+        validate(_parse(entries[format.path]))
+    with staged_outputs([destination]) as (output,):
+        with ZipFile(output, 'w', compression=ZIP_DEFLATED) as archive:
+            for filename, content in entries.items():
+                archive.writestr(filename, content)

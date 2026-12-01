@@ -205,4 +205,24 @@ DevReportBuilder(
 Параметр `placement="bottom"` размещает баннер под содержимым каждого листа, не сдвигая
 исходные ячейки, и принимает ссылки `banner_links` и колонтитул печати `page_footer`.
 
+Чтобы получить оба отчёта, передайте пути к дашбордам или готовые таблицы в
+`build_report_pair`. Порог `min_train_count` берётся из конфигурации.
+Если число обучающих примеров неизвестно, метрики класса попадают на лист
+`Unknown training count`, а причина исключения — на лист `Report issues`.
+Функция возвращает записи об этих исключениях.
+
+```python
+from pathlib import Path
+
+from report_generator.v2 import build_report_pair
+
+issues = build_report_pair(
+    Path("model_new.xlsx"), Path("model_prod.xlsx"),
+    Path("report_dev.xlsx"), Path("report_business.xlsx"),
+)
+```
+
+Контракт таблиц, CSV, популяций и восстановления исходных книг приведён в
+[справочнике API](docs/plans/shared-extraction/api.md).
+
 Контракты и порядок внедрения описаны в [плане извлечения](docs/plans/shared-extraction/plan.md).

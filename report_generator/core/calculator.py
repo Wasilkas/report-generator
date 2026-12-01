@@ -10,11 +10,15 @@ from ..app_config import CLASS_COL, REASON_COL, TRAIN_COUNT_DISPLAY_COL
 from ..config import Config
 
 
-def _find_train_col(df: pd.DataFrame) -> str | None:
-    """Return the column that holds the training-set example count, or None."""
-    candidates = [
+def _training_columns(df: pd.DataFrame) -> list[str]:
+    return [
         col for col in df.columns if 'train' in str(col).lower() and 'пример' in str(col).lower()
     ]
+
+
+def _find_train_col(df: pd.DataFrame) -> str | None:
+    """Return the column that holds the training-set example count, or None."""
+    candidates = _training_columns(df)
     if len(candidates) > 1:
         raise ValueError(f'Multiple training count columns: {candidates}')
     return candidates[0] if candidates else None

@@ -1,12 +1,30 @@
 """Structured metrics keep class strings exact; the legacy reader remains separate."""
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from io import BytesIO
 from pathlib import Path
 
 import pandas as pd
 
 from ..app_config import CLASS_COL
+from ..core.calculator import _training_columns
+from .workbook import MetadataLayer, original_workbook_layers
+
+
+def training_count(value: object) -> int | None:
+    """Parse only exact finite nonnegative integers. Missing evidence stays unavailable."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        count = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    if not count.is_finite() or count < 0 or count != count.to_integral_value():
+        return None
+    return int(count)
 
 
 def _valid_id(value: object) -> bool:
@@ -58,16 +76,34 @@ class MetricsTable:
             object.__setattr__(self, 'source_path', Path(self.source_path))
 
 
-def read_metrics_table(file_path: str | Path, sheet_name: str | int = 0) -> MetricsTable:
+def read_metrics_table(
+    file_path: str | Path, sheet_name: str | int = 0, *, layers: Sequence[MetadataLayer] = ()
+) -> MetricsTable:
     """Read exact text class cells while retaining pandas missing metric handling."""
     path = Path(file_path)
-    with pd.ExcelFile(path) as workbook:
+    source = BytesIO(original_workbook_layers(path.read_bytes(), layers)) if layers else path
+    with pd.ExcelFile(source) as workbook:
         frame = workbook.parse(sheet_name)
         if len(frame.columns) == 0:
             raise ValueError(f'Empty worksheet: {sheet_name!r} in {path}')
-        labels = workbook.parse(sheet_name, usecols=[0], dtype=object, keep_default_na=False).iloc[
-            :, 0
-        ]
+        # Parse lexical cells separately. pandas inference can turn True into 1 or
+        # round a fractional text count into an integer. Retain the usual metric
+        # dtypes wherever the inferred training evidence has the same meaning.
+        train_columns = _training_columns(frame)
+        lexical = workbook.parse(
+            sheet_name,
+            usecols=[0, *(frame.columns.get_loc(column) for column in train_columns)],
+            dtype=object,
+            keep_default_na=False,
+        )
+        labels = lexical.iloc[:, 0]
+        for column in train_columns:
+            raw = lexical[column]
+            if any(
+                training_count(a) != training_count(b)
+                for a, b in zip(raw, frame[column], strict=True)
+            ):
+                frame[column] = raw
     if len(labels) != len(frame):
         raise ValueError(f'Dashboard class/metric rows disagree: {path}')
     frame = frame.rename(columns={frame.columns[0]: CLASS_COL})
