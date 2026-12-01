@@ -340,8 +340,19 @@ def test_unavailable_values_and_verdicts_render_na_without_fill(tmp_path: Path) 
     assert sheet.cell(row=2, column=EXPECTED_HEADERS.index('TP новая') + 1).value == 0
 
 
-def test_scientific_codes_and_literal_class_labels(tmp_path, rows):
-    rows.loc[1, 'class_name'] = '=cat'
+def test_formula_like_class_is_readable_as_text(tmp_path, excluded, methodology):
+    path = tmp_path / 'comparison.xlsx'
+    write_comparison_workbook(pd.DataFrame([_row('=part')]), excluded, methodology, path)
+    for data_only in (False, True):
+        workbook = load_workbook(path, data_only=data_only)
+        try:
+            cell = workbook['Сравнение']['A2']
+            assert (cell.value, cell.data_type) == ('=part', 's')
+        finally:
+            workbook.close()
+
+
+def test_scientific_exclusion_and_methodology_codes(tmp_path, rows):
     reasons = [
         'no_ground_truth',
         'no_predictions',
@@ -359,10 +370,6 @@ def test_scientific_codes_and_literal_class_labels(tmp_path, rows):
     }
     output = tmp_path / 'comparison.xlsx'
     paths = write_comparison_workbook(rows, excluded, methodology, output)
-    workbook = load_workbook(output)
-    assert workbook.active['A2'].value == '=cat'
-    assert workbook.active['A2'].data_type == 's'
-    workbook.close()
     assert pd.read_csv(paths['comparison_excluded'])['Причина'].tolist() == [
         'Нет разметки в сплите',
         'Ни одна модель не предсказала класс',

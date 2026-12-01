@@ -64,6 +64,14 @@ before schema recovery or reannotation can use its embedded historical metric ce
 See [the architecture record](architecture.json), [the ordered plan](plan.md), and
 [dated verification evidence](evidence-20261012.md).
 
+### Literal evaluation tables
+
+`report_generator.v2.write_literal_table(writer, name, frame, *, index, na_rep='')`
+creates a new worksheet in a pandas openpyxl writer. It preserves strings such as
+`=part`, `#N/A` and `001` in data, row labels and headers. Numeric metric cells
+retain their numeric type. The statistical comparison writer uses this behavior
+for class labels. Ordinary and data-only XLSX readers see the same class name.
+
 ## Paired reports and training populations
 
 `build_report_pair(candidate, baseline, dev_path, business_path, *, config=None,
@@ -121,8 +129,8 @@ with Unicode preserved and object keys sorted. The return value maps sidecar
 filename stems to their paths. Stems must be distinct.
 
 All class labels, including `001`, `#N/A` and `=part`, are written as literal
-strings. The comparison workbook previously allowed Excel to interpret a leading
-equals sign as a formula. Its writer now forces the class column to text.
+strings. All three layouts use the literal table writer introduced in the separate
+worksheet-label correction.
 This changes a reader-visible cell type on historical evaluations with a
 formula-like class. The pinned CY fixture with class `=part` records a formula
 without a cached value in the following cells. The structured writers store

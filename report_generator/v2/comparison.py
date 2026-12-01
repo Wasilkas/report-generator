@@ -13,6 +13,7 @@ from openpyxl.styles import Font, PatternFill  # type: ignore[import-untyped]
 from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
 
 from ._outputs import staged_outputs
+from .tables import write_literal_table
 
 COMPARISON_SHEET = 'Сравнение'
 
@@ -206,13 +207,10 @@ def write_comparison_workbook(
     methodology_path = path.with_name(f'{path.stem}_methodology.csv')
     with staged_outputs([path, excluded_path, methodology_path]) as (book, reasons, protocol):
         with pd.ExcelWriter(book, engine='openpyxl') as writer:
-            comparison.to_excel(
-                writer, sheet_name=COMPARISON_SHEET, index=False, na_rep=MISSING_VALUE
+            write_literal_table(
+                writer, COMPARISON_SHEET, comparison, index=False, na_rep=MISSING_VALUE
             )
             worksheet = writer.sheets[COMPARISON_SHEET]
-            for cell in worksheet['A']:
-                if isinstance(cell.value, str):
-                    cell.data_type = 's'
             _style_sheet(worksheet, comparison, bold_last_row=bool(rows[POOLED_FLAG].any()))
             _paint_verdicts(worksheet, comparison)
         excluded_sheet.to_csv(reasons, index=False)

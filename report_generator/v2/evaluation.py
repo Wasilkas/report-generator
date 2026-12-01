@@ -8,15 +8,7 @@ import pandas as pd
 
 from ._outputs import staged_outputs
 from .counts import PopulationEvidence, _write_populations
-
-
-def _write_table(writer: pd.ExcelWriter, name: str, frame: pd.DataFrame, *, index: bool) -> None:
-    frame.to_excel(writer, sheet_name=name, index=index)
-    sheet = writer.sheets[name]
-    for row in sheet:
-        for cell in row:
-            if isinstance(cell.value, str):
-                cell.data_type = 's'
+from .tables import write_literal_table
 
 
 def write_candidate_workbook(
@@ -26,8 +18,8 @@ def write_candidate_workbook(
     summary_frame = summary if isinstance(summary, pd.DataFrame) else pd.DataFrame([summary])
     with staged_outputs([path]) as (output,):
         with pd.ExcelWriter(output, engine='openpyxl') as writer:
-            _write_table(writer, 'Classes', per_class, index=True)
-            _write_table(writer, 'Summary', summary_frame, index=False)
+            write_literal_table(writer, 'Classes', per_class, index=True)
+            write_literal_table(writer, 'Summary', summary_frame, index=False)
 
 
 def write_evaluation_workbook(
@@ -47,9 +39,9 @@ def write_evaluation_workbook(
         if len({p.stem for p in paths}) != len(paths):
             raise ValueError('Sidecar filenames must have distinct stems for artifact lookup')
         with pd.ExcelWriter(output, engine='openpyxl') as writer:
-            _write_table(writer, 'summary', summary, index=False)
-            _write_table(writer, 'per_class', per_class, index=False)
-            _write_table(writer, 'confusion_matrix', confusion, index=True)
+            write_literal_table(writer, 'summary', summary, index=False)
+            write_literal_table(writer, 'per_class', per_class, index=False)
+            write_literal_table(writer, 'confusion_matrix', confusion, index=True)
             if populations is not None:
                 _write_populations(writer.book, populations)
         for frame, csv in zip(sidecars.values(), csvs[:-1], strict=True):
