@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.3.2 (2026-12-01)
+
+### Bug Fixes
+
+- Preserve literal class labels in evaluation worksheets
+  ([#7](https://github.com/Wasilkas/report-generator/pull/7),
+  [`12b36e5`](https://github.com/Wasilkas/report-generator/commit/12b36e5d66f7977ca19f56effc131e7f3bf72437))
+
+### Continuous Integration
+
+- Automate report-generator semantic releases
+  ([#4](https://github.com/Wasilkas/report-generator/pull/4),
+  [`8f50ef9`](https://github.com/Wasilkas/report-generator/commit/8f50ef99dc6f9e8f2165fd1a57d7004165c7b64d))
+
+
 ## [0.3.1] - 2026-11-29
 
 ### Changed
