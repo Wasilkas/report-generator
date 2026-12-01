@@ -12,6 +12,7 @@ import pandas as pd
 from openpyxl.styles import Font, PatternFill  # type: ignore[import-untyped]
 from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
 
+from ._outputs import staged_outputs
 from .tables import write_literal_table
 
 COMPARISON_SHEET = 'Сравнение'
@@ -29,6 +30,25 @@ VERDICT_LABELS = {
     'degraded': DEGRADED,
     'not_significant': NOT_SIGNIFICANT,
     'unavailable': MISSING_VALUE,
+}
+
+EXCLUSION_LABELS = {
+    'no_ground_truth': 'Нет разметки в сплите',
+    'no_predictions': 'Ни одна модель не предсказала класс',
+    'unknown_to_baseline': 'Только в новой модели',
+    'unknown_to_candidate': 'Только в прод модели',
+    'unknown_to_both': 'Нет ни в одной модели',
+}
+_METHODOLOGY_LABELS = {
+    (
+        'precision_test',
+        'image_bootstrap',
+    ): 'bootstrap по изображениям (доверительный интервал и p-value)',
+    (
+        'recall_test',
+        'exact_mcnemar_image_bootstrap_interval',
+    ): 'точный тест Макнемара (p-value), bootstrap (интервал)',
+    ('multiple_testing', 'benjamini_hochberg'): 'Benjamini-Hochberg по всем гипотезам сплита',
 }
 
 DISPLAY_DECIMALS = 4
@@ -170,30 +190,29 @@ def write_comparison_workbook(
     excluded_sheet = excluded.reindex(columns=[name for name, _ in EXCLUDED_COLUMNS]).rename(
         columns=dict(EXCLUDED_COLUMNS)
     )
+    excluded_sheet['Причина'] = excluded_sheet['Причина'].replace(EXCLUSION_LABELS)
     methodology_sheet = pd.DataFrame(
         {
             'Параметр': [str(key) for key in methodology],
-            'Значение': [_rendered(value) for value in methodology.values()],
+            'Значение': [
+                _METHODOLOGY_LABELS.get((key, value), value)
+                if isinstance(value, str)
+                else _rendered(value)
+                for key, value in methodology.items()
+            ],
         }
     )
 
-    written = {
-        COMPARISON_SHEET: comparison,
-    }
-    pooled_row_present = bool(rows[POOLED_FLAG].astype(bool).any())
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with pd.ExcelWriter(path, engine='openpyxl') as writer:
-        for title, frame in written.items():
-            write_literal_table(writer, title, frame, index=False, na_rep=MISSING_VALUE)
-        for title, frame in written.items():
-            bold_last_row = pooled_row_present and title == COMPARISON_SHEET
-            _style_sheet(writer.sheets[title], frame, bold_last_row=bold_last_row)
-        _paint_verdicts(writer.sheets[COMPARISON_SHEET], comparison)
-
-    tables: dict[str, Path] = {}
-    for title, frame in {'excluded': excluded_sheet, 'methodology': methodology_sheet}.items():
-        table_path = path.with_name(f'{path.stem}_{title}.csv')
-        frame.to_csv(table_path, index=False)
-        tables[table_path.stem] = table_path
-    return tables
+    excluded_path = path.with_name(f'{path.stem}_excluded.csv')
+    methodology_path = path.with_name(f'{path.stem}_methodology.csv')
+    with staged_outputs([path, excluded_path, methodology_path]) as (book, reasons, protocol):
+        with pd.ExcelWriter(book, engine='openpyxl') as writer:
+            write_literal_table(
+                writer, COMPARISON_SHEET, comparison, index=False, na_rep=MISSING_VALUE
+            )
+            worksheet = writer.sheets[COMPARISON_SHEET]
+            _style_sheet(worksheet, comparison, bold_last_row=bool(rows[POOLED_FLAG].any()))
+            _paint_verdicts(worksheet, comparison)
+        excluded_sheet.to_csv(reasons, index=False)
+        methodology_sheet.to_csv(protocol, index=False)
+    return {p.stem: p for p in (excluded_path, methodology_path)}

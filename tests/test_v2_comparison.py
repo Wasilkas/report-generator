@@ -350,3 +350,37 @@ def test_formula_like_class_is_readable_as_text(tmp_path, excluded, methodology)
             assert (cell.value, cell.data_type) == ('=part', 's')
         finally:
             workbook.close()
+
+
+def test_scientific_exclusion_and_methodology_codes(tmp_path, rows):
+    reasons = [
+        'no_ground_truth',
+        'no_predictions',
+        'unknown_to_baseline',
+        'unknown_to_candidate',
+        'unknown_to_both',
+        'existing wording',
+    ]
+    excluded = pd.DataFrame({'class_name': ['001'] * 6, 'reason': reasons})
+    methodology = {
+        'precision_test': 'image_bootstrap',
+        'recall_test': 'exact_mcnemar_image_bootstrap_interval',
+        'multiple_testing': 'benjamini_hochberg',
+        'classes': ['001'],
+    }
+    output = tmp_path / 'comparison.xlsx'
+    paths = write_comparison_workbook(rows, excluded, methodology, output)
+    assert pd.read_csv(paths['comparison_excluded'])['Причина'].tolist() == [
+        'Нет разметки в сплите',
+        'Ни одна модель не предсказала класс',
+        'Только в новой модели',
+        'Только в прод модели',
+        'Нет ни в одной модели',
+        'existing wording',
+    ]
+    assert pd.read_csv(paths['comparison_methodology'])['Значение'].tolist() == [
+        'bootstrap по изображениям (доверительный интервал и p-value)',
+        'точный тест Макнемара (p-value), bootstrap (интервал)',
+        'Benjamini-Hochberg по всем гипотезам сплита',
+        "['001']",
+    ]

@@ -7,6 +7,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from ...app_config import CLASS_COL, REASON_COL, TRAIN_COUNT_DISPLAY_COL
 from ...config import Config
+from ...core.counts import excel_scalar
 
 
 def write_excluded_sheet(ws: Worksheet, excluded: pd.DataFrame, config: Config) -> None:
@@ -29,7 +30,7 @@ def write_excluded_sheet(ws: Worksheet, excluded: pd.DataFrame, config: Config) 
     for r, (_, row) in enumerate(excluded.iterrows(), 3):
         for c_idx, col in enumerate(excluded.columns, 1):
             val = row[col]
-            cell = ws.cell(r, c_idx, None if pd.isna(val) else val)
+            cell = ws.cell(r, c_idx, None if pd.isna(val) else excel_scalar(val))
             if isinstance(val, str):
                 cell.data_type = 's'
             cell.font = Font(name='Calibri')

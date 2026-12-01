@@ -1,17 +1,27 @@
 """Additive structured report entry points with explicit layout selection."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
+from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Font
+from pandas.api.types import is_integer_dtype
 
 from ..config import Config
 from ..reports.business.builder import BusinessReportBuilder as LegacyBusinessReportBuilder
 from ..reports.dev.builder import DevReportBuilder as LegacyDevReportBuilder
-from .metrics import MetricsTable
+from ._outputs import staged_outputs
+from .counts import (
+    PopulationEvidence,
+    TrainingCountIssue,
+    _write_count_issues,
+    partition_counts,
+)
+from .metrics import MetricsTable, read_metrics_table
+from .workbook import MetadataLayer
 
 
 @dataclass(frozen=True)
@@ -152,3 +162,82 @@ class BusinessReportBuilder(_TableInputs, LegacyBusinessReportBuilder):
     def __init__(self, model1: MetricsTable, model2: MetricsTable, config: Config) -> None:
         self._init_tables(model1, model2)
         super().__init__(_TableReader(model1), _TableReader(model2), config)
+
+
+def _structured_detection_table(table: MetricsTable) -> MetricsTable:
+    # Live detection records can carry these scientific values as integers.
+    # Their serialized records use floats, which the developer writer displays
+    # with explicit number formats. File replay retains the source cell inference.
+    frame = table.frame
+    numeric = [
+        name
+        for name in ('tp', 'fp', 'fn', 'cohen_kappa')
+        if name in frame
+        and is_integer_dtype(frame[name])
+        and frame[name].between(-(2**53), 2**53).all()
+    ]
+    if not numeric:
+        return table
+    return MetricsTable(
+        frame.astype(dict.fromkeys(numeric, float)), table.source_name, table.source_path
+    )
+
+
+def build_report_pair(
+    candidate: MetricsTable | str | Path,
+    baseline: MetricsTable | str | Path,
+    dev_path: Path,
+    business_path: Path,
+    *,
+    config: Config | str | Path | None = None,
+    presentation: PresentationOptions | None = None,
+    populations: Mapping[str, PopulationEvidence] | None = None,
+    layers: Sequence[MetadataLayer] = (),
+    overwrite: bool = False,
+) -> tuple[TrainingCountIssue, ...]:
+    """Build both reports with checkpoint training evidence and return their issues.
+
+    Each supplied population overrides that role's dashboard training counts; a
+    missing role uses the counts in its input table. Pass layers outermost first
+    to authenticate file inputs. Structured tables retain their original source paths.
+    """
+    sources = []
+    partitions = []
+    populations = {} if populations is None else populations
+    if set(populations) - {'candidate', 'baseline'}:
+        raise ValueError('Report populations must use candidate and baseline roles')
+    for role, value in (('candidate', candidate), ('baseline', baseline)):
+        table = (
+            _structured_detection_table(value)
+            if isinstance(value, MetricsTable)
+            else read_metrics_table(value, layers=layers)
+        )
+        if table.source_path is not None:
+            sources.append(table.source_path)
+        if not {'ap50', 'f1_score'}.intersection(table.frame):
+            raise ValueError(
+                f'The {role} input is not a per-model metrics dashboard: {table.source_name}'
+            )
+        partitions.append(partition_counts(table, role, populations.get(role)))
+    settings = config if isinstance(config, Config) else Config.load(config)
+    if isinstance(config, (Path, str)):
+        sources.append(Path(config))
+    supplied, reference = (p.table for p in partitions)
+    with staged_outputs([dev_path, business_path], inputs=sources, overwrite=overwrite) as outputs:
+        DevReportBuilder(
+            supplied,
+            reference,
+            settings,
+            presentation=presentation or PresentationOptions(counts='below_table'),
+        ).build(outputs[0])
+        BusinessReportBuilder(supplied, reference, settings).build(outputs[1])
+        issues = tuple(issue for part in partitions for issue in part.issues)
+        if issues:
+            for path in outputs:
+                workbook = load_workbook(path)
+                try:
+                    _write_count_issues(workbook, partitions)
+                    workbook.save(path)
+                finally:
+                    workbook.close()
+    return issues
