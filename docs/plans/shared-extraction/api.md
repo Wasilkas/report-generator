@@ -109,6 +109,13 @@ For each affected workbook, `Unknown training count` preserves the excluded
 metrics, and `Report issues` describes their effect on the aggregates. Observed
 zeros remain available to the configured training minimum.
 
+`annotate_count_issues(path, partitions, *, layers=())` appends both diagnostic
+worksheets to an existing report using the supplied count partitions in order.
+It returns before opening the path if there are no issues. Otherwise it restores
+the supplied metadata layers, preserves existing cell values, styles, comments
+and tab colors, and activates `Report issues`. A collision with either diagnostic
+worksheet name raises `ValueError` and leaves the file intact.
+
 `apply_training_counts(frame, path, counts, *, model='model', layers=())`
 applies the same rules to an indexed dashboard and its first worksheet. It
 updates the frame after saving the workbook and returns the issues.
@@ -167,6 +174,10 @@ work. Successful exit publishes the completed files. Each destination must be
 distinct from every other destination and every supplied input, including hard links
 and symlinks. Pass the original dashboard and configuration paths in `inputs` when
 a caller performs additional processing around `build_report_pair`.
+
+On Windows, staged files must be writable. Use `shutil.copyfile` when copying a
+read-only scratch workbook; it copies the contents and leaves the staged file writable.
+An existing read-only destination is protected even with overwrite enabled.
 
 The default protects existing destinations. Pass `overwrite=True` to replace them.
 If publication raises an exception, the writer attempts to roll back the files it

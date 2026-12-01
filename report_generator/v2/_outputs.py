@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+import stat
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -49,9 +50,25 @@ def _digest(path: Path) -> str:
     return sha.hexdigest()
 
 
+def _make_private_file_removable(path: Path) -> None:
+    # Windows refuses to unlink read-only files, including a copy2() result.
+    # Never change attributes shared with an input, destination or other hard link.
+    if os.name == 'nt' and path.is_file() and not path.is_symlink():
+        info = path.stat()
+        if info.st_nlink == 1 and info.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
+            path.chmod(stat.S_IWRITE)
+
+
+def _discard_stage(source: Path) -> None:
+    _make_private_file_removable(source)
+    rmtree(source.parent)
+
+
 def _clean_stage(source: Path) -> None:
     for name in _stage_files(source):
-        (source.parent / name).unlink(missing_ok=True)
+        path = source.parent / name
+        _make_private_file_removable(path)
+        path.unlink(missing_ok=True)
     if source.parent.exists():
         source.parent.rmdir()
 
@@ -127,6 +144,9 @@ def staged_outputs(
         for target in targets:
             if target.exists() and not target.is_file():
                 raise IsADirectoryError(target)
+            if os.name == 'nt' and overwrite and target.exists():
+                if target.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
+                    raise PermissionError(f'Cannot replace read-only destination: {target}')
         for source in staged:
             if source.parent.is_symlink():
                 raise ValueError(f'Staging path must not be a symlink: {source.parent}')
@@ -142,7 +162,7 @@ def staged_outputs(
             source.parent.mkdir(mode=0o700)
             # This invocation created the private directory under the publication lock.
             # Remove its temporary contents even if the caller accidentally adds sidecars.
-            stack.callback(rmtree, source.parent)
+            stack.callback(_discard_stage, source)
 
         yield tuple(staged)
         occupied = set()
@@ -156,6 +176,8 @@ def staged_outputs(
             if any(entry != source for entry in source.parent.iterdir()):
                 raise ValueError(f'Staging directory contains additional outputs: {source.parent}')
             identity = source.stat()
+            if os.name == 'nt' and identity.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
+                raise PermissionError(f'Staged output must be writable: {source}')
             key = (identity.st_dev, identity.st_ino)
             if key in occupied:
                 raise ValueError(

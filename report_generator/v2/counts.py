@@ -188,6 +188,22 @@ def _write_count_issues(
             sheet.sheet_properties.tabColor = 'FFEB9C'
 
 
+def annotate_count_issues(
+    path: str | Path, partitions: Sequence[CountPartition], *, layers: Sequence[MetadataLayer] = ()
+) -> None:
+    """Append training-count diagnostics to a recovered workbook when issues exist."""
+    if not any(partition.issues for partition in partitions):
+        return
+    destination = Path(path)
+    workbook = load_workbook(BytesIO(original_workbook_layers(destination.read_bytes(), layers)))
+    try:
+        _write_count_issues(workbook, partitions, preserve_annotations=True)
+        with staged_outputs([destination], overwrite=True) as (output,):
+            workbook.save(output)
+    finally:
+        workbook.close()
+
+
 def _write_populations(workbook: Workbook, populations: Mapping[str, PopulationEvidence]) -> None:
     if DATASET_COUNTS_SHEET in workbook:
         old = workbook[DATASET_COUNTS_SHEET]

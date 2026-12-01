@@ -4,7 +4,8 @@ from copy import copy
 
 import pandas as pd
 import pytest
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.comments import Comment
 
 from report_generator.config import Config
 from report_generator.core.reader import MetricsReader
@@ -12,9 +13,13 @@ from report_generator.reports.dev.builder import DevReportBuilder as LegacyDev
 from report_generator.v2 import (
     BusinessReportBuilder,
     DevReportBuilder,
+    MetadataFormat,
     MetricsTable,
     PresentationOptions,
+    annotate_count_issues,
+    annotate_workbook,
     compact_report_counts,
+    partition_counts,
     read_metrics_table,
 )
 
@@ -46,6 +51,64 @@ def sheet_snapshot(sheet):
         'heights': {key: value.height for key, value in sheet.row_dimensions.items()},
         'merges': str(sheet.merged_cells),
     }
+
+
+def test_annotate_count_issues_without_issues_leaves_missing_workbook_untouched(tmp_path):
+    eligible = partition_counts(MetricsTable(frame(['001'], [0.8]), 'source'), 'candidate')
+    missing = tmp_path / 'unused' / 'dashboard.xlsx'
+    for partitions in [(), (eligible,)]:
+        assert annotate_count_issues(missing, partitions) is None
+    assert not missing.parent.exists()
+
+
+def test_annotate_count_issues_recovers_layers_and_preserves_worksheet_annotations(tmp_path):
+    path = tmp_path / 'report.xlsx'
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = 'Metrics'
+    sheet['A1'] = 'Class'
+    sheet['A1'].comment = Comment('Keep this comment', 'Reviewer')
+    sheet.sheet_properties.tabColor = 'FF0000'
+    sheet['B2'] = '=1+2'
+    sheet['B2'].number_format = '0.00%'
+    workbook.save(path)
+    workbook.close()
+    layer = MetadataFormat('customXml/notes.xml', 'urn:notes', 'notes', '1', 'notes')
+    annotate_workbook(path, banner_lines=['Banner'], metadata_texts={}, format=layer)
+    partitions = [
+        partition_counts(MetricsTable(frame([label], [0.8], [None]), role), role)
+        for label, role in [('=part', 'candidate'), ('002', 'baseline')]
+    ]
+    annotate_count_issues(str(path), partitions, layers=[(layer, None)])
+
+    book = load_workbook(path)
+    try:
+        metric = book['Metrics']
+        assert metric['A1'].value == 'Class' and metric['A1'].comment.text == 'Keep this comment'
+        assert metric.sheet_properties.tabColor.rgb == '00FF0000'
+        assert metric['B2'].value == '=1+2' and metric['B2'].number_format == '0.00%'
+        assert book.active.title == 'Report issues'
+        assert '2 unavailable training counts' in book.active['A1'].comment.text
+        assert list(book.active.values)[1][0:2] == ('candidate', '=part')
+        unknown = book['Unknown training count']
+        assert [cell.value for cell in unknown['B']][1:] == ['=part', '002']
+        assert unknown['B2'].data_type == 's'
+    finally:
+        book.close()
+
+
+@pytest.mark.parametrize('title', ['Report issues', 'Unknown training count'])
+def test_annotate_count_issues_rejects_reserved_worksheets_before_publication(tmp_path, title):
+    path = tmp_path / 'report.xlsx'
+    workbook = Workbook()
+    workbook.create_sheet(title)['A1'] = 'User data'
+    workbook.save(path)
+    workbook.close()
+    original = path.read_bytes()
+    partition = partition_counts(MetricsTable(frame(['001'], [0.8], [None]), 'source'), 'model')
+    with pytest.raises(ValueError, match='Reserved count diagnostics worksheet'):
+        annotate_count_issues(path, [partition])
+    assert path.read_bytes() == original
 
 
 @pytest.mark.parametrize('scenario', ['shared', 'disjoint', 'asymmetric', 'empty'])
