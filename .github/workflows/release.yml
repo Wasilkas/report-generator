@@ -1,11 +1,12 @@
 name: Release
 
 on:
-  push:
+  pull_request_target:
     branches: [main]
+    types: [closed]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-main
@@ -13,7 +14,10 @@ concurrency:
 
 jobs:
   release:
+    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -24,11 +28,5 @@ jobs:
           python-version: '3.12'
       - name: Install release tooling
         run: python -m pip install 'python-semantic-release==10.7.0'
-      - name: Update version and changelog and push the tagged commit
-        run: |
-          base=$(git rev-parse HEAD)
-          semantic-release version --no-push --no-vcs-release
-          if [[ $(git rev-parse HEAD) != "$base" ]]; then
-            tag=$(git describe --exact-match --match 'v*' HEAD)
-            git push --atomic origin HEAD:refs/heads/main "refs/tags/$tag"
-          fi
+      - name: Version, changelog and tag
+        run: python scripts/release.py
