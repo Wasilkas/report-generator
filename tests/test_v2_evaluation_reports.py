@@ -231,9 +231,9 @@ def test_undeclared_sidecar_and_nested_writer_are_rejected_before_publication(tm
     with (
         pytest.raises(ValueError, match='scratch space'),
         v2.staged_outputs([destination]) as (stage,),
+        v2.staged_outputs([stage]),
     ):
-        with v2.staged_outputs([stage]):
-            pytest.fail('A nested journal must not be created')
+        pytest.fail('A nested journal must not be created')
     with v2.staged_outputs([destination]) as (stage,):
         stage.write_bytes(b'complete')
     assert destination.read_bytes() == b'complete'

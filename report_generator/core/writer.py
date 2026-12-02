@@ -213,8 +213,10 @@ def write_comparison_legend(
     if business:
         entries[1] = (
             neg_fill,
-            f'Ухудшение: доли > {config.degradation_threshold}; '
-            f'перебраковка/недобраковка > {config.business.comparison_pct_threshold} п.п.',
+            (
+                f'Ухудшение: доли > {config.degradation_threshold}; '
+                f'перебраковка/недобраковка > {config.business.comparison_pct_threshold} п.п.'
+            ),
         )
     for i, (fill, text) in enumerate(entries, start_row + 1):
         color_cell = ws.cell(i, 1)

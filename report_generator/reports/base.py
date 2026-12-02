@@ -96,8 +96,10 @@ class BaseReportBuilder(ABC):
     def _population_note_lines(df1: pd.DataFrame, df2: pd.DataFrame) -> list[str]:
         shared = set(df1[CLASS_COL]) & set(df2[CLASS_COL])
         return [
-            f'Средние и вердикт: собственный набор допустимых классов каждой модели '
-            f'(новая: {len(df1)}, прод: {len(df2)});',
+            (
+                f'Средние и вердикт: собственный набор допустимых классов каждой модели '
+                f'(новая: {len(df1)}, прод: {len(df2)});'
+            ),
             f'среднее разниц: общих классов {len(shared)}.',
             'Наборы могут различаться;',
             'NA — отсутствующие или отфильтрованные данные.',

@@ -280,7 +280,7 @@ def test_conflicting_prefix_in_a_part_that_is_only_read_does_not_block_annotatio
         count=1,
     )
     assert count == 1
-    nested = '<mc:AlternateContent xmlns:xr="urn:example:two" mc:Ignorable="xr"/>'.encode()
+    nested = b'<mc:AlternateContent xmlns:xr="urn:example:two" mc:Ignorable="xr"/>'
     content, count = re.subn(rb'(</(?:\w+:)?wsDr>)\s*$', nested + rb'\1', content)
     assert count == 1
     parts[drawing] = content

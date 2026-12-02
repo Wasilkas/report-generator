@@ -88,7 +88,7 @@ def test_macro_and_numeric_differences(config):
 
 @pytest.mark.parametrize('builder', [DevReportBuilder, BusinessReportBuilder])
 def test_workbook_provenance_id_and_output(tmp_path, config, builder):
-    paths = inputs(tmp_path, **{'ID': ['external']})
+    paths = inputs(tmp_path, ID=['external'])
     prod = pd.read_excel(paths[1])
     prod['Количество примеров train'] = 5
     prod.to_excel(paths[1], index=False)
