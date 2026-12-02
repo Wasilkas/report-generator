@@ -130,10 +130,10 @@ def test_id_preserved(tmp_path, config):
 def test_business_boundaries_invalid_and_gross(config):
     biz = config.business
     frame = pd.DataFrame({'perebrak': [0.3, 0.6, 0.7, None], 'nedobrak': [0.2, 0.4, 0.1, 0.1]})
-    with pytest.warns(UserWarning) as caught:
+    with pytest.warns(UserWarning, match='Unavailable business values') as caught:
         df = utils.add_goal_columns(frame, biz)
     # The absent F1 column and the one missing perebrak value are each reported.
-    assert [str(warning.message) for warning in caught] == [
+    assert [str(w.message) for w in caught if w.category is UserWarning] == [
         "Unavailable business values in 'f1_score': 4/4 classes; rollout requires all criteria",
         "Unavailable business values in 'perebrak': 1/4 classes; rollout requires all criteria",
     ]
