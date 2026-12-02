@@ -33,12 +33,64 @@ include = ["report_generator/configs/*.yaml"]
 
 [tool.ruff]
 line-length = 100
-
-[tool.ruff.lint]
-select = ["E", "F", "I"]   # pycodestyle errors, pyflakes, isort
+target-version = "py312"
 
 [tool.ruff.format]
 quote-style = "single"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # The formatter owns trailing commas.
+    "COM812", "COM819",
+    # D211 and D212 are chosen; D203 and D213 are their incompatible alternatives.
+    "D203", "D213",
+    # Signatures carry the contract of short functions; docstrings are written where they add to it.
+    "D100", "D101", "D102", "D103", "D104", "D105", "D107", "D401", "D413",
+    # No copyright headers.
+    "CPY001",
+    # Short guard messages stay at the raise site.
+    "EM101", "EM102", "TRY003",
+    # Russian interface labels are not confusable characters.
+    "RUF001", "RUF002", "RUF003",
+    # Public builders and CLI commands expose independent named inputs.
+    "PLR0913", "PLR0917", "FBT001", "FBT002", "FBT003",
+]
+# These fixes change behaviour or the recorded legacy signatures; they need a manual commit.
+unfixable = ["T201", "B905", "UP035", "PYI025"]
+
+[tool.ruff.lint.flake8-quotes]
+inline-quotes = "single"
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert on exact fixture values, private builder state and generated XML.
+# Scenario tests are long by design.
+"tests/**" = ["S101", "PLR2004", "SLF001", "ANN", "D", "INP001", "ARG001", "PLC0415",
+              "S314", "S404", "S603", "S607", "T201", "C901", "PLR0912", "PLR0915",
+              # TEMPORARY until the assertion-tightening change:
+              "PT006", "PT011", "PT012", "PT018", "PT030", "RUF043", "B905", "RUF005",
+              "A001", "UP031", "PD011", "PLW1510"]
+# Release tooling runs git and semantic-release from PATH and prints the outcome.
+"scripts/**" = ["T201", "S404", "S603", "S607", "INP001",
+                "C901"]  # TEMPORARY
+"create_test_data.py" = ["T201", "S311",
+                         "B905", "C901"]  # TEMPORARY
+# TEMPORARY ratchet: each entry leaves with the change that fixes its findings.
+"report_generator/**" = [
+    "TID252",                                # absolute imports
+    "B905", "BLE001", "S110",                # strict zip and the blind except
+    "ANN001", "ANN202", "ANN401",            # annotations, with strict mypy
+    "PLC0415",                               # platform imports in v2/_outputs.py
+    "C901", "PLR0912", "PLR0915",            # complexity hotspots
+    "A001", "A002", "PLR2004", "SLF001", "ARG002", "PTH123", "SIM102", "SIM117",
+    "T201", "TRY004", "TRY300", "TRY301", "B027", "UP035", "PYI025",
+]
 
 [tool.pytest.ini_options]
 # A local table keeps pytest from adopting the configuration of an enclosing checkout.
