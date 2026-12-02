@@ -67,8 +67,9 @@ def _parse_compat(content: bytes) -> tuple[ET.Element, dict[str, 'str | None']]:
     scopes: list[dict[str, str]] = [{}]
     pending: dict[str, str] = {}
     root: ET.Element | None = None
-    events = ('start-ns', 'start', 'end')
-    for event, item in ET.iterparse(io.BytesIO(content), events=events):  # noqa: S314
+    for event, item in ET.iterparse(  # noqa: S314
+        io.BytesIO(content), events=('start-ns', 'start', 'end')
+    ):
         if event == 'start-ns':
             prefix, uri = item
             pending[prefix] = uri
@@ -198,7 +199,7 @@ def _manifest(archive: ZipFile, names: list[str], path: str, tag: str) -> ET.Ele
     return root
 
 
-def _metadata_relationship_id(format: MetadataFormat, used: Container[str]) -> str:
+def _metadata_relationship_id(format: MetadataFormat, used: Container[str | None]) -> str:
     identity_id = format.relationship_id
     while identity_id in used:
         identity_id += '_'

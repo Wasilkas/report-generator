@@ -6,9 +6,9 @@ from copy import copy
 from pathlib import Path
 from typing import Any
 
-from openpyxl import load_workbook  # type: ignore[import-untyped]
-from openpyxl.styles import Alignment, Font  # type: ignore[import-untyped]
-from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
+from openpyxl import load_workbook
+from openpyxl.styles import Alignment, Font
+from openpyxl.utils import get_column_letter
 
 _COVERAGE_SUFFIX = ' coverage'
 _METRIC_LABELS = {'ap50': 'AP50', 'ap75': 'AP75', 'ap50_95': 'AP50-95'}

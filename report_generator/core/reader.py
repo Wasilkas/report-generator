@@ -2,6 +2,7 @@
 
 import math
 from pathlib import Path
+from typing import override
 
 import pandas as pd
 
@@ -56,6 +57,7 @@ class MetricsReader:
                 )
         return df
 
+    @override
     def __repr__(self) -> str:
         return f'MetricsReader({self.file_path.name!r}, sheet={self.sheet_name!r})'
 
@@ -65,7 +67,8 @@ def _is_valid_class(val: object) -> bool:
     if val is None:
         return False
     try:
-        if pd.isna(val):
+        # Any cell value is accepted here; values pandas cannot test fall through.
+        if pd.isna(val):  # type: ignore[call-overload]
             return False
     except (TypeError, ValueError):
         pass

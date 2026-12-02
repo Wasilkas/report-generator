@@ -1,5 +1,6 @@
 """Additive structured reporting API; legacy modules remain supported unchanged."""
 
+from report_generator.core.counts import training_count
 from report_generator.v2._outputs import staged_outputs
 from report_generator.v2.comparison import write_comparison_workbook
 from report_generator.v2.counts import (
@@ -10,7 +11,6 @@ from report_generator.v2.counts import (
     annotate_population_counts,
     apply_training_counts,
     partition_counts,
-    training_count,
 )
 from report_generator.v2.evaluation import write_candidate_workbook, write_evaluation_workbook
 from report_generator.v2.layout import compact_report_counts
