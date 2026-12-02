@@ -205,7 +205,11 @@ def write_comparison_workbook(
 
     excluded_path = path.with_name(f'{path.stem}_excluded.csv')
     methodology_path = path.with_name(f'{path.stem}_methodology.csv')
-    with staged_outputs([path, excluded_path, methodology_path]) as (book, reasons, protocol):
+    with staged_outputs([path, excluded_path, methodology_path], overwrite=True) as (
+        book,
+        reasons,
+        protocol,
+    ):
         with pd.ExcelWriter(book, engine='openpyxl') as writer:
             write_literal_table(
                 writer, COMPARISON_SHEET, comparison, index=False, na_rep=MISSING_VALUE

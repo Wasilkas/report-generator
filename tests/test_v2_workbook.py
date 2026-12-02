@@ -14,6 +14,7 @@ from report_generator.v2 import (
     MetadataFormat,
     annotate_workbook,
     original_workbook,
+    original_workbook_layers,
     package_fingerprint,
     read_metadata,
 )
@@ -114,6 +115,129 @@ def test_schema_owner_validator_runs_before_fingerprint_comparison():
 
     with pytest.raises(ValueError, match='schema owner rejected'):
         original_workbook(package(parts), FORMAT, validator)
+
+
+@pytest.mark.parametrize('encoding', ['utf-16-le', 'utf-16-be'])
+def test_historical_utf16_manifests_without_metadata(encoding):
+    original, _, _ = characterized()
+    with ZipFile(io.BytesIO(original)) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    for path in ('[Content_Types].xml', '_rels/.rels'):
+        document = ET.tostring(ET.fromstring(parts[path]), encoding='unicode')
+        parts[path] = ('\ufeff<?xml version="1.0" encoding="UTF-16"?>' + document).encode(encoding)
+    historical = package(parts)
+    assert read_metadata(historical, FORMAT) is None
+    assert original_workbook_layers(historical, [(FORMAT, None)]) == historical
+
+
+def test_utf16_manifest_rejects_doctype():
+    original, _, _ = characterized()
+    with ZipFile(io.BytesIO(original)) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    path = '[Content_Types].xml'
+    document = ET.tostring(ET.fromstring(parts[path]), encoding='unicode')
+    parts[path] = ('<!DOCTYPE Types>' + document).encode('utf-16')
+    with pytest.raises(ValueError, match='DTDs or entities'):
+        read_metadata(package(parts), FORMAT)
+
+
+@pytest.mark.parametrize(
+    'part,override,relationship',
+    [
+        (False, True, True),
+        (False, True, False),
+        (False, False, True),
+        (True, False, True),
+        (True, True, False),
+        (True, False, False),
+    ],
+)
+def test_optional_metadata_requires_all_three_package_records(part, override, relationship):
+    _, parts, _ = characterized()
+    if not part:
+        del parts[FORMAT.path]
+    for keep, path, attribute, value in [
+        (override, '[Content_Types].xml', 'PartName', '/' + FORMAT.path),
+        (relationship, '_rels/.rels', 'Target', FORMAT.path),
+    ]:
+        if not keep:
+            root = ET.fromstring(parts[path])
+            root.remove(next(child for child in root if child.get(attribute) == value))
+            parts[path] = ET.tostring(root)
+    with pytest.raises(ValueError, match='Inconsistent workbook metadata'):
+        read_metadata(package(parts), FORMAT)
+
+
+@pytest.mark.parametrize(
+    'path,field,value',
+    [
+        ('[Content_Types].xml', 'ContentType', 'text/plain'),
+        ('[Content_Types].xml', 'PartName', FORMAT.path),
+        ('[Content_Types].xml', 'duplicate', None),
+        ('_rels/.rels', 'Type', 'urn:other'),
+        ('_rels/.rels', 'TargetMode', 'External'),
+        ('_rels/.rels', 'Id', 'other'),
+        ('_rels/.rels', 'Target', 'customXml/other.xml'),
+        ('_rels/.rels', 'duplicate', None),
+    ],
+)
+def test_invalid_or_duplicate_metadata_declarations(path, field, value):
+    _, parts, _ = characterized()
+    root = ET.fromstring(parts[path])
+    entry = next(
+        entry
+        for entry in root
+        if entry.get('PartName') == '/' + FORMAT.path or entry.get('Target') == FORMAT.path
+    )
+    if field == 'duplicate':
+        root.append(entry)
+    else:
+        entry.set(field, value)
+    parts[path] = ET.tostring(root)
+    with pytest.raises(ValueError, match='workbook metadata'):
+        read_metadata(package(parts), FORMAT)
+
+
+@pytest.mark.parametrize('path', [FORMAT.path, '_rels/.rels', '[Content_Types].xml'])
+def test_ambiguous_metadata_zip_entries(path):
+    _, parts, _ = characterized()
+    stream = io.BytesIO(package(parts))
+    with ZipFile(stream, 'a') as archive, pytest.warns(UserWarning, match='Duplicate name'):
+        archive.writestr(path, parts[path])
+    with pytest.raises(ValueError, match='[Ww]orkbook metadata'):
+        read_metadata(stream.getvalue(), FORMAT)
+
+
+def test_unrelated_relationship_id_is_available_with_a_suffix(tmp_path):
+    original, _, _ = characterized()
+    with ZipFile(io.BytesIO(original)) as archive:
+        relationships = ET.fromstring(archive.read('_rels/.rels'))
+    format = MetadataFormat(
+        'customXml/owner.xml', 'urn:owner', 'owner', '1', relationships[0].attrib['Id']
+    )
+    assert read_metadata(original, format) is None
+    path = tmp_path / 'owner.xlsx'
+    path.write_bytes(original)
+    annotate_workbook(path, banner_lines=[], metadata_texts={}, format=format, placement='bottom')
+    with ZipFile(path) as archive:
+        relationships = ET.fromstring(archive.read('_rels/.rels'))
+    assert next(rel.get('Id') for rel in relationships if rel.get('Target') == format.path) == (
+        format.relationship_id + '_'
+    )
+    assert original_workbook(path.read_bytes(), format) == original
+
+
+def test_recovery_checks_optional_metadata_inside_a_valid_outer_layer(tmp_path):
+    _, parts, _ = characterized()
+    del parts[FORMAT.path]
+    incomplete = package(parts)
+    path = tmp_path / 'nested.xlsx'
+    path.write_bytes(incomplete)
+    outer = MetadataFormat('customXml/outer.xml', 'urn:outer', 'run', '2', 'outer')
+    annotate_workbook(path, banner_lines=[], metadata_texts={}, format=outer, placement='bottom')
+    assert original_workbook(path.read_bytes(), outer) == incomplete
+    with pytest.raises(ValueError, match='Inconsistent workbook metadata'):
+        original_workbook_layers(path.read_bytes(), [(outer, None), (FORMAT, None)])
 
 
 @pytest.mark.parametrize(

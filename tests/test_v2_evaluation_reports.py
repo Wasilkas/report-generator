@@ -1,6 +1,11 @@
 """Standalone rendering across the lexical, population, and package boundaries."""
 
 import csv
+import os
+import stat
+from pathlib import Path
+from shutil import copy2, copyfile
+from tempfile import TemporaryDirectory
 
 import pandas as pd
 import pytest
@@ -143,6 +148,143 @@ def test_paired_tables_checkpoint_counts_and_retry(tmp_path):
     with pytest.raises(ValueError, match='alias'):
         v2.build_report_pair(candidate, baseline, dev, dev, overwrite=True)
     pd.testing.assert_frame_equal(candidate.frame, frame)
+
+
+def test_staged_pair_publishes_only_after_both_annotations_and_retries(tmp_path):
+    source = tmp_path / 'dashboard.xlsx'
+    dashboard().iloc[:1].to_excel(source, index=False)
+    dev, biz = tmp_path / 'dev.xlsx', tmp_path / 'business.xlsx'
+    previous = b'previous business report'
+    biz.write_bytes(previous)
+    with pytest.raises(FileExistsError), v2.staged_outputs([dev, biz], inputs=[source]):
+        pytest.fail('A pre-existing destination must be detected before rendering')
+
+    def reject(root):
+        raise ValueError('rejected business annotation')
+
+    def render(validator):
+        with TemporaryDirectory(dir=tmp_path) as directory:
+            scratch = [Path(directory) / path.name for path in (dev, biz)]
+            v2.build_report_pair(source, source, *scratch)
+            originals = tuple(path.read_bytes() for path in scratch)
+            annotation(scratch[0], IDENTITY, validate=checked_owner)
+            annotation(scratch[1], IDENTITY, validate=validator)
+            with v2.staged_outputs([dev, biz], inputs=[source], overwrite=True) as staged:
+                for finished, destination in zip(scratch, staged, strict=True):
+                    copyfile(finished, destination)
+                assert not dev.exists() and biz.read_bytes() == previous
+        return originals
+
+    with pytest.raises(ValueError, match='rejected business annotation'):
+        render(reject)
+    assert not dev.exists() and biz.read_bytes() == previous
+    expected = render(checked_owner)
+    for path, original in zip((dev, biz), expected, strict=True):
+        assert v2.original_workbook(path.read_bytes(), IDENTITY, checked_owner) == original
+
+
+def test_staged_outputs_no_clobber_and_alias_protection(tmp_path):
+    source = tmp_path / 'source.xlsx'
+    source.write_bytes(b'input')
+    output = tmp_path / 'result.xlsx'
+    link = tmp_path / 'link.xlsx'
+    link.hardlink_to(source)
+    for paths, inputs in [([source, link], []), ([output, link], [str(source)])]:
+        with (
+            pytest.raises(ValueError, match='alias'),
+            v2.staged_outputs(paths, inputs=inputs, overwrite=True),
+        ):
+            pytest.fail('Aliasing must be rejected before rendering')
+    assert source.read_bytes() == link.read_bytes() == b'input'
+    with v2.staged_outputs([output], inputs=[source]) as (staged,):
+        staged.write_bytes(b'finished')
+    with pytest.raises(FileExistsError), v2.staged_outputs([output]):
+        pytest.fail('An existing result must be preserved')
+    assert output.read_bytes() == b'finished'
+
+
+@pytest.mark.parametrize('alias', ['input', 'target', 'sibling'])
+def test_completed_stages_must_be_independent(tmp_path, alias):
+    source, first, second = [tmp_path / name for name in ('input', 'first', 'second')]
+    source.write_bytes(b'input')
+    second.write_bytes(b'old')
+    with (
+        pytest.raises(ValueError, match='alias'),
+        v2.staged_outputs([first, second], inputs=[source], overwrite=True) as (one, two),
+    ):
+        one.write_bytes(b'new')
+        two.hardlink_to({'input': source, 'target': second, 'sibling': one}[alias])
+    assert not first.exists()
+    assert source.read_bytes() == b'input'
+    assert second.read_bytes() == b'old'
+
+
+def test_undeclared_sidecar_and_nested_writer_are_rejected_before_publication(tmp_path):
+    destination = tmp_path / 'final.xlsx'
+    with (
+        pytest.raises(ValueError, match='additional outputs'),
+        v2.staged_outputs([destination]) as (stage,),
+    ):
+        stage.write_bytes(b'workbook')
+        stage.with_suffix('.csv').write_bytes(b'sidecar')
+    assert not destination.exists()
+    with (
+        pytest.raises(ValueError, match='scratch space'),
+        v2.staged_outputs([destination]) as (stage,),
+    ):
+        with v2.staged_outputs([stage]):
+            pytest.fail('A nested journal must not be created')
+    with v2.staged_outputs([destination]) as (stage,):
+        stage.write_bytes(b'complete')
+    assert destination.read_bytes() == b'complete'
+
+
+def test_staged_outputs_requires_each_requested_file(tmp_path):
+    first, second = tmp_path / 'first.csv', tmp_path / 'second.csv'
+    with (
+        pytest.raises(ValueError, match='regular file'),
+        v2.staged_outputs([first, second]) as (
+            staged_first,
+            _,
+        ),
+    ):
+        staged_first.write_text('first')
+    assert not first.exists() and not second.exists()
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Windows read-only file attribute')
+@pytest.mark.parametrize('overwrite', [False, True])
+def test_readonly_staged_copy_is_rejected_before_publication_and_retry(tmp_path, overwrite):
+    source, first, second = [tmp_path / name for name in ('input', 'one', 'two')]
+    source.write_bytes(b'input')
+    source.chmod(stat.S_IREAD)
+    try:
+        if overwrite:
+            first.write_bytes(b'old')
+        with (
+            pytest.raises(PermissionError, match='writable'),
+            v2.staged_outputs([first, second], inputs=[source], overwrite=overwrite) as staged,
+        ):
+            staged[0].write_bytes(b'new')
+            copy2(source, staged[1])
+        assert (first.read_bytes() if first.exists() else None) == (b'old' if overwrite else None)
+        assert not second.exists() and not list(tmp_path.glob('.report-generator-*'))
+        assert source.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY
+        with v2.staged_outputs([first, second], inputs=[source], overwrite=overwrite) as staged:
+            for stage in staged:
+                copyfile(source, stage)
+        assert first.read_bytes() == second.read_bytes() == b'input'
+    finally:
+        source.chmod(stat.S_IWRITE)
+
+
+def test_staged_outputs_preserves_a_dangling_destination(tmp_path):
+    target = tmp_path / 'missing.csv'
+    link = tmp_path / 'output.csv'
+    link.symlink_to(target)
+    with pytest.raises(FileExistsError), v2.staged_outputs([link]):
+        pytest.fail('A dangling output symlink must be preserved')
+    assert link.is_symlink() and not target.exists()
 
 
 def test_dashboard_and_evaluation_sidecar_layouts(tmp_path):

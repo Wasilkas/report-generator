@@ -16,7 +16,7 @@ def write_candidate_workbook(
 ) -> None:
     """Write the indexed Classes and flat Summary sheets for a candidate-only run."""
     summary_frame = summary if isinstance(summary, pd.DataFrame) else pd.DataFrame([summary])
-    with staged_outputs([path]) as (output,):
+    with staged_outputs([path], overwrite=True) as (output,):
         with pd.ExcelWriter(output, engine='openpyxl') as writer:
             write_literal_table(writer, 'Classes', per_class, index=True)
             write_literal_table(writer, 'Summary', summary_frame, index=False)
@@ -35,7 +35,7 @@ def write_evaluation_workbook(
 ) -> dict[str, Path]:
     """Write computed sheets and explicit ordered CSVs; return the sidecars keyed by stem."""
     paths = [*sidecars, methodology_path]
-    with staged_outputs([path, *paths]) as (output, *csvs):
+    with staged_outputs([path, *paths], overwrite=True) as (output, *csvs):
         if len({p.stem for p in paths}) != len(paths):
             raise ValueError('Sidecar filenames must have distinct stems for artifact lookup')
         with pd.ExcelWriter(output, engine='openpyxl') as writer:

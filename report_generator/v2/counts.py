@@ -152,8 +152,9 @@ def _write_count_issues(
     issues = [issue for partition in partitions for issue in partition.issues]
     if not issues:
         return
+    existing_titles = {name.lower() for name in workbook.sheetnames}
     for title in (UNKNOWN_SHEET, ISSUES_SHEET):
-        if title in workbook.sheetnames:
+        if title.lower() in existing_titles:
             raise ValueError(f'Reserved count diagnostics worksheet already exists: {title}')
     unknown_sheet = workbook.create_sheet(UNKNOWN_SHEET)
     unknown = pd.concat([p.unknown for p in partitions if p.issues], ignore_index=True, sort=False)
@@ -186,6 +187,22 @@ def _write_count_issues(
         else:
             sheet.cell(1, 1).comment = Comment(warning, _COUNT_COMMENT_AUTHOR)
             sheet.sheet_properties.tabColor = 'FFEB9C'
+
+
+def annotate_count_issues(
+    path: str | Path, partitions: Sequence[CountPartition], *, layers: Sequence[MetadataLayer] = ()
+) -> None:
+    """Append training-count diagnostics to a recovered workbook when issues exist."""
+    if not any(partition.issues for partition in partitions):
+        return
+    destination = Path(path)
+    workbook = load_workbook(BytesIO(original_workbook_layers(destination.read_bytes(), layers)))
+    try:
+        _write_count_issues(workbook, partitions, preserve_annotations=True)
+        with staged_outputs([destination], overwrite=True) as (output,):
+            workbook.save(output)
+    finally:
+        workbook.close()
 
 
 def _write_populations(workbook: Workbook, populations: Mapping[str, PopulationEvidence]) -> None:
@@ -225,7 +242,7 @@ def annotate_population_counts(
     workbook = load_workbook(BytesIO(original_workbook_layers(path.read_bytes(), layers)))
     try:
         _write_populations(workbook, populations)
-        with staged_outputs([path]) as (output,):
+        with staged_outputs([path], overwrite=True) as (output,):
             workbook.save(output)
     finally:
         workbook.close()
@@ -260,7 +277,7 @@ def apply_training_counts(
                 value = counts_by_class[label]
                 sheet.cell(row, col).value = 'NA' if value is None else excel_scalar(value)
         _write_count_issues(workbook, [partition], preserve_annotations=True)
-        with staged_outputs([path]) as (output,):
+        with staged_outputs([path], overwrite=True) as (output,):
             workbook.save(output)
     finally:
         workbook.close()

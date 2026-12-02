@@ -1,10 +1,12 @@
 """Additive structured reporting API; legacy modules remain supported unchanged."""
 
+from ._outputs import staged_outputs
 from .comparison import write_comparison_workbook
 from .counts import (
     CountPartition,
     PopulationEvidence,
     TrainingCountIssue,
+    annotate_count_issues,
     annotate_population_counts,
     apply_training_counts,
     partition_counts,
@@ -32,11 +34,13 @@ __all__ = [
     'CountPartition',
     'partition_counts',
     'training_count',
+    'annotate_count_issues',
     'annotate_population_counts',
     'apply_training_counts',
     'write_candidate_workbook',
     'write_evaluation_workbook',
     'build_report_pair',
+    'staged_outputs',
     'original_workbook_layers',
     'workbook_display_labels',
     'MetadataLayer',

@@ -2,10 +2,12 @@
 
 import hashlib
 import os
+import re
+import stat
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
-from shutil import copymode
+from shutil import copymode, rmtree
 
 
 def _aliases(left: Path, right: Path) -> bool:
@@ -48,11 +50,35 @@ def _digest(path: Path) -> str:
     return sha.hexdigest()
 
 
+def _make_private_file_removable(path: Path) -> None:
+    # Windows refuses to unlink read-only files, including a copy2() result.
+    # Never change attributes shared with an input, destination or other hard link.
+    if os.name == 'nt' and path.is_file() and not path.is_symlink():
+        info = path.stat()
+        if info.st_nlink == 1 and info.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
+            path.chmod(stat.S_IWRITE)
+
+
+def _discard_stage(source: Path) -> None:
+    _make_private_file_removable(source)
+    rmtree(source.parent)
+
+
 def _clean_stage(source: Path) -> None:
-    for name in (source.name, 'previous', 'exclusive.sha256'):
-        (source.parent / name).unlink(missing_ok=True)
+    for name in _stage_files(source):
+        path = source.parent / name
+        _make_private_file_removable(path)
+        path.unlink(missing_ok=True)
     if source.parent.exists():
         source.parent.rmdir()
+
+
+def _stage_files(source: Path) -> set[str]:
+    names = {source.name, 'previous', 'exclusive.sha256'}
+    if os.name == 'nt':
+        # A writer working on this staged output locks its private directory.
+        names.add('.report-generator.lock')
+    return names
 
 
 def _recover_partial_creation(targets: list[Path], staged: list[Path]) -> None:
@@ -81,12 +107,22 @@ def _recover_partial_creation(targets: list[Path], staged: list[Path]) -> None:
 
 @contextmanager
 def staged_outputs(
-    paths: Sequence[Path], *, inputs: Sequence[Path] = (), overwrite: bool = True
-) -> Iterator[list[Path]]:
-    """Render a complete set, then publish with per-file atomic replacement."""
-    targets = [Path(path).resolve() for path in paths]
-    sources = [path.resolve() for path in inputs]
+    paths: Sequence[str | Path], *, inputs: Sequence[str | Path] = (), overwrite: bool = False
+) -> Iterator[tuple[Path, ...]]:
+    """Yield staging paths in destination order and publish after a successful exit.
+
+    Existing outputs require explicit overwrite. Inputs and outputs must be distinct.
+    Publication is atomic per file, so a reader can observe an incomplete set.
+    """
+    destinations = [Path(path) for path in paths]
+    targets = [path.resolve() for path in destinations]
+    sources = [Path(path).resolve() for path in inputs]
     for index, target in enumerate(targets):
+        if any(
+            re.fullmatch(r'\.report-generator-[0-9a-f]{64}-[0-9]+', part)
+            for part in target.parts[:-1]
+        ):
+            raise ValueError('Run workbook writers in separate scratch space before staging')
         if any(_aliases(target, source) for source in sources):
             raise ValueError(f'Output must not alias an input workbook: {target}')
         if any(_aliases(target, other) for other in targets[:index]):
@@ -101,16 +137,21 @@ def staged_outputs(
     with ExitStack() as stack:
         for directory in sorted({target.parent for target in targets}):
             stack.enter_context(_directory_lock(directory))
+        if not overwrite:
+            for path in destinations:
+                if path.is_symlink() and not path.exists():
+                    raise FileExistsError(f'Output already exists: {path}; use overwrite=True')
         for target in targets:
             if target.exists() and not target.is_file():
                 raise IsADirectoryError(target)
+            if os.name == 'nt' and overwrite and target.exists():
+                if target.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
+                    raise PermissionError(f'Cannot replace read-only destination: {target}')
         for source in staged:
             if source.parent.is_symlink():
                 raise ValueError(f'Staging path must not be a symlink: {source.parent}')
             if source.parent.exists() and any(
-                entry.is_symlink()
-                or not entry.is_file()
-                or entry.name not in {source.name, 'previous', 'exclusive.sha256'}
+                entry.is_symlink() or not entry.is_file() or entry.name not in _stage_files(source)
                 for entry in source.parent.iterdir()
             ):
                 raise ValueError(f'Unrecognized staging directory contents: {source.parent}')
@@ -119,9 +160,30 @@ def staged_outputs(
         for source in staged:
             _clean_stage(source)
             source.parent.mkdir(mode=0o700)
-            stack.callback(_clean_stage, source)
+            # This invocation created the private directory under the publication lock.
+            # Remove its temporary contents even if the caller accidentally adds sidecars.
+            stack.callback(_discard_stage, source)
 
-        yield staged
+        yield tuple(staged)
+        occupied = set()
+        for path in [*sources, *targets]:
+            if path.exists():
+                identity = path.stat()
+                occupied.add((identity.st_dev, identity.st_ino))
+        for source in staged:
+            if source.is_symlink() or not source.is_file():
+                raise ValueError(f'Staged output must be a regular file: {source}')
+            if any(entry != source for entry in source.parent.iterdir()):
+                raise ValueError(f'Staging directory contains additional outputs: {source.parent}')
+            identity = source.stat()
+            if os.name == 'nt' and identity.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
+                raise PermissionError(f'Staged output must be writable: {source}')
+            key = (identity.st_dev, identity.st_ino)
+            if key in occupied:
+                raise ValueError(
+                    f'Staged output must not alias an input or another output: {source}'
+                )
+            occupied.add(key)
         published: list[tuple[Path, Path | None]] = []
         try:
             for source, target in zip(staged, targets, strict=True):
