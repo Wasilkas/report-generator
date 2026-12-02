@@ -14,8 +14,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    # main has no required checks, so the merged tip is tested here before it is tagged.
+    # This job has no write access; the release job below never runs the test suite.
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.11.32'
+          python-version: '3.12'
+          enable-cache: false
+      - run: uv sync --locked
+      - run: uv run --locked pytest
+
   release:
     if: github.event.pull_request.merged == true
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: write

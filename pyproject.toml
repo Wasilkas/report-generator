@@ -72,6 +72,10 @@ commit_message = "chore(release): {version}"
 # Keep the root package version in uv.lock equal to project.version.
 build_command = "python scripts/release_lock.py"
 
+[tool.semantic_release.commit_parser_options]
+# The squash header alone decides the release; branch commits listed in the body do not.
+parse_squash_commits = false
+
 [tool.semantic_release.branches.main]
 match = "^main$"
 prerelease = false
