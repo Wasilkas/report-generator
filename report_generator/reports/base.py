@@ -57,7 +57,7 @@ class BaseReportBuilder(ABC):
             (raw2, raw1, train2, 'Прод модель', 'Только в прод модели'),
         ]:
             train_col = _find_train_col(raw)
-            train_reasons = dict(zip(train[CLASS_COL], train[REASON_COL]))
+            train_reasons = dict(zip(train[CLASS_COL], train[REASON_COL], strict=True))
             peer_classes = set(peer[CLASS_COL])
             for _, row in raw.iterrows():
                 cls = row[CLASS_COL]

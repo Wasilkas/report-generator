@@ -77,7 +77,7 @@ def generate(output1: str | Path, output2: str | Path, *, overwrite: bool = Fals
         rare = cls in RARE_CLASSES
         rows1.append(make_row(cls, rare, rng, boost=0.03))
         rows2.append(make_row(cls, rare, rng))
-    for path, rows in zip(paths, [rows1, rows2]):
+    for path, rows in zip(paths, [rows1, rows2], strict=True):
         path.parent.mkdir(parents=True, exist_ok=True)
         pd.DataFrame(rows).to_excel(path, index=False)
 

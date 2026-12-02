@@ -180,11 +180,8 @@ class ExcelSheetWriter:
             max_len = 0
             col_letter = get_column_letter(col_cells[0].column)
             for cell in col_cells:
-                try:
-                    if cell.value:
-                        max_len = max(max_len, len(str(cell.value)))
-                except Exception:
-                    pass
+                if cell.value:
+                    max_len = max(max_len, len(str(cell.value)))
             ws.column_dimensions[col_letter].width = min(max(max_len + 2, 12), 40)
 
     def _freeze_header(self, ws: Worksheet, row_offset: int) -> None:

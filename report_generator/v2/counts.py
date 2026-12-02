@@ -263,7 +263,7 @@ def apply_training_counts(
     updated = table.frame.copy()
     updated[column] = values
     partition = partition_counts(MetricsTable(updated, path.name, path), model)
-    counts_by_class = dict(zip(updated[CLASS_COL], values))
+    counts_by_class = dict(zip(updated[CLASS_COL], values, strict=True))
     workbook = load_workbook(BytesIO(original_workbook_layers(path.read_bytes(), layers)))
     try:
         _clear_dashboard_diagnostics(workbook)
