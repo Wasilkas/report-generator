@@ -178,14 +178,14 @@ ID или служебными количествами/порогом confidenc
 from report_generator.config import Config
 from report_generator.v2 import DevReportBuilder, PresentationOptions, read_metrics_table
 
-new = read_metrics_table("model_new.xlsx")
-prod = read_metrics_table("model_prod.xlsx")
+new = read_metrics_table('model_new.xlsx')
+prod = read_metrics_table('model_prod.xlsx')
 DevReportBuilder(
     new,
     prod,
     Config.load(),
-    presentation=PresentationOptions(counts="below_table"),
-).build("report_dev.xlsx")
+    presentation=PresentationOptions(counts='below_table'),
+).build('report_dev.xlsx')
 ```
 
 `MetricsTable(frame, source_name, source_path=None)` принимает `pandas.DataFrame`
@@ -224,8 +224,10 @@ from pathlib import Path
 from report_generator.v2 import build_report_pair
 
 issues = build_report_pair(
-    Path("model_new.xlsx"), Path("model_prod.xlsx"),
-    Path("report_dev.xlsx"), Path("report_business.xlsx"),
+    Path('model_new.xlsx'),
+    Path('model_prod.xlsx'),
+    Path('report_dev.xlsx'),
+    Path('report_business.xlsx'),
 )
 ```
 
@@ -238,10 +240,10 @@ from shutil import copyfile
 
 from report_generator.v2 import staged_outputs
 
-outputs = [Path("report_dev.xlsx"), Path("report_business.xlsx")]
-with staged_outputs(outputs, inputs=["model_new.xlsx", "model_prod.xlsx"]) as staged:
+outputs = [Path('report_dev.xlsx'), Path('report_business.xlsx')]
+with staged_outputs(outputs, inputs=['model_new.xlsx', 'model_prod.xlsx']) as staged:
     for path, stage in zip(outputs, staged, strict=True):
-        copyfile(Path("scratch") / path.name, stage)
+        copyfile(Path('scratch') / path.name, stage)
 ```
 
 Публикация начинается после успешного выхода из блока. По умолчанию существующий
