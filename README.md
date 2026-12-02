@@ -16,18 +16,6 @@ generate-report business model_new.xlsx model_prod.xlsx report_business.xlsx
 python -m report_generator.cli dev model_new.xlsx model_prod.xlsx out.xlsx
 ```
 
-Для разработки: `pip install -e .`. Проверки: `uv run --with pytest pytest -q`
-и `uv run --with ruff ruff check report_generator create_test_data.py tests`.
-
-После слияния pull request в `main` GitHub Actions определяет версию по Conventional Commits
-со времени последнего тега `vX.Y.Z`. Коммиты `fix` и `perf` повышают номер
-исправления, `feat` — минорную версию. Несовместимые изменения повышают минорную
-версию для `0.x` и мажорную начиная с `1.0.0`. При выпуске workflow обновляет
-версию в `pyproject.toml` и `CHANGELOG.md` и отправляет коммит с аннотированным
-тегом одной операцией. Если с последнего тега были только изменения документации
-или CI, новый выпуск пропускается. Для установки конкретного выпуска добавьте
-`@vX.Y.Z` к Git URL.
-
 ```bash
 # Имя листа, включая числовое имя; индекс начинается с нуля
  generate-report dev new.xlsx prod.xlsx out.xlsx --sheet1 name:1 --sheet2 index:0
@@ -45,6 +33,40 @@ python -m report_generator.cli dev model_new.xlsx model_prod.xlsx out.xlsx
 и жёсткие ссылки. Генератор примеров также требует `--force` для замены, проверяет
 оба назначения перед записью, отвергает вложенные назначения (один файл не может
 быть родителем другого) и ничего не создаёт при импорте.
+
+## Разработка
+
+Инструменты разработки закреплены в группе `dev` и в `uv.lock`. Если репозиторий лежит
+внутри другого проекта, сначала снимите унаследованную переменную
+`UV_PROJECT_ENVIRONMENT`, иначе `uv sync` перезапишет окружение внешнего проекта.
+
+```bash
+unset UV_PROJECT_ENVIRONMENT
+uv sync --locked
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pytest --cov
+uv run --locked python tests/check_shared_docs.py
+```
+
+Те же проверки GitHub Actions запускает для каждого pull request на Python 3.12 и 3.13,
+а также с минимальными заявленными версиями зависимостей. Порог покрытия веток задан в
+`pyproject.toml` и проверяется на Python 3.12.
+
+## Выпуски
+
+После слияния pull request в `main` GitHub Actions определяет версию по Conventional Commits
+со времени последнего тега `vX.Y.Z`. Коммиты `fix` и `perf` повышают номер
+исправления, `feat` — минорную версию. Несовместимые изменения повышают минорную
+версию для `0.x` и мажорную начиная с `1.0.0`. Тип выпуска задаёт
+заголовок squash-коммита (для pull request из нескольких коммитов это его название) и
+нижний колонтитул `BREAKING CHANGE:`; заголовки коммитов ветки, перечисленные в теле, не
+учитываются. Перед выпуском workflow прогоняет тесты на слитой вершине `main` и
+не выпускает версию, если они не прошли. При выпуске workflow обновляет
+версию в `pyproject.toml`, `uv.lock` и `CHANGELOG.md` и отправляет коммит с аннотированным
+тегом одной операцией. Если с последнего тега были только изменения документации
+или CI, новый выпуск пропускается. Для установки конкретного выпуска добавьте
+`@vX.Y.Z` к Git URL.
 
 ## Данные и расчёты
 
