@@ -54,17 +54,18 @@ def test_recover_layers_and_reject_edits_and_collisions(tmp_path):
     with pytest.raises(ValueError, match='collision'):
         annotation(source, DISPLAY, display_labels={'001': 'cat'})
     assert source.read_bytes() == original
+
+    def reject(root):
+        raise ValueError('schema')
+
     with pytest.raises(ValueError, match='schema'):
-
-        def reject(root):
-            raise ValueError('schema')
-
         annotation(source, DISPLAY, validate=reject)
     assert source.read_bytes() == original
     annotation(source, DISPLAY, display_labels={'001': '=cat'}, validate=checked_owner)
     annotation(source, IDENTITY, validate=checked_owner, banner_links=['https://example.org/1'])
     book = load_workbook(source)
-    assert book.active['A2'].value == '=cat' and book.active['A2'].data_type == 's'
+    assert book.active['A2'].value == '=cat'
+    assert book.active['A2'].data_type == 's'
     assert any(c.hyperlink for c in book.active['A'])
     book.close()
     layers = [(IDENTITY, checked_owner), (DISPLAY, checked_owner)]
@@ -172,12 +173,14 @@ def test_staged_pair_publishes_only_after_both_annotations_and_retries(tmp_path)
             with v2.staged_outputs([dev, biz], inputs=[source], overwrite=True) as staged:
                 for finished, destination in zip(scratch, staged, strict=True):
                     copyfile(finished, destination)
-                assert not dev.exists() and biz.read_bytes() == previous
+                assert not dev.exists()
+                assert biz.read_bytes() == previous
         return originals
 
     with pytest.raises(ValueError, match='rejected business annotation'):
         render(reject)
-    assert not dev.exists() and biz.read_bytes() == previous
+    assert not dev.exists()
+    assert biz.read_bytes() == previous
     expected = render(checked_owner)
     for path, original in zip((dev, biz), expected, strict=True):
         assert v2.original_workbook(path.read_bytes(), IDENTITY, checked_owner) == original
@@ -208,7 +211,7 @@ def test_completed_stages_must_be_independent(tmp_path, alias):
     source, first, second = [tmp_path / name for name in ('input', 'first', 'second')]
     source.write_bytes(b'input')
     second.write_bytes(b'old')
-    with (
+    with (  # noqa: PT012 - the error is raised when the staged context exits
         pytest.raises(ValueError, match='alias'),
         v2.staged_outputs([first, second], inputs=[source], overwrite=True) as (one, two),
     ):
@@ -221,7 +224,7 @@ def test_completed_stages_must_be_independent(tmp_path, alias):
 
 def test_undeclared_sidecar_and_nested_writer_are_rejected_before_publication(tmp_path):
     destination = tmp_path / 'final.xlsx'
-    with (
+    with (  # noqa: PT012 - the error is raised when the staged context exits
         pytest.raises(ValueError, match='additional outputs'),
         v2.staged_outputs([destination]) as (stage,),
     ):
@@ -249,7 +252,8 @@ def test_staged_outputs_requires_each_requested_file(tmp_path):
         ),
     ):
         staged_first.write_text('first')
-    assert not first.exists() and not second.exists()
+    assert not first.exists()
+    assert not second.exists()
 
 
 @pytest.mark.skipif(os.name != 'nt', reason='Windows read-only file attribute')
@@ -261,14 +265,15 @@ def test_readonly_staged_copy_is_rejected_before_publication_and_retry(tmp_path,
     try:
         if overwrite:
             first.write_bytes(b'old')
-        with (
+        with (  # noqa: PT012 - the error is raised when the staged context exits
             pytest.raises(PermissionError, match='writable'),
             v2.staged_outputs([first, second], inputs=[source], overwrite=overwrite) as staged,
         ):
             staged[0].write_bytes(b'new')
             copy2(source, staged[1])
         assert (first.read_bytes() if first.exists() else None) == (b'old' if overwrite else None)
-        assert not second.exists() and not list(tmp_path.glob('.report-generator-*'))
+        assert not second.exists()
+        assert not list(tmp_path.glob('.report-generator-*'))
         assert source.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY
         with v2.staged_outputs([first, second], inputs=[source], overwrite=overwrite) as staged:
             for stage in staged:
@@ -284,7 +289,8 @@ def test_staged_outputs_preserves_a_dangling_destination(tmp_path):
     link.symlink_to(target)
     with pytest.raises(FileExistsError), v2.staged_outputs([link]):
         pytest.fail('A dangling output symlink must be preserved')
-    assert link.is_symlink() and not target.exists()
+    assert link.is_symlink()
+    assert not target.exists()
 
 
 def test_dashboard_and_evaluation_sidecar_layouts(tmp_path):
@@ -296,7 +302,8 @@ def test_dashboard_and_evaluation_sidecar_layouts(tmp_path):
     workbook.save(single)
     workbook.close()
     v2.apply_training_counts(frame, single, {'001': 0, '=rare': None})
-    assert frame[TRAIN].iloc[0] == 0 and pd.isna(frame[TRAIN].iloc[1])
+    assert frame[TRAIN].iloc[0] == 0
+    assert pd.isna(frame[TRAIN].iloc[1])
     checked = load_workbook(single)
     assert checked.active.title == 'Report issues'
     checked.close()
@@ -305,7 +312,8 @@ def test_dashboard_and_evaluation_sidecar_layouts(tmp_path):
     v2.write_candidate_workbook(candidate, frame, summary)
     book = load_workbook(candidate)
     assert book.sheetnames == ['Classes', 'Summary']
-    assert book.active['A3'].data_type == 's' and book.active['A3'].value == '=rare'
+    assert book.active['A3'].data_type == 's'
+    assert book.active['A3'].value == '=rare'
     book.close()
     evidence = pd.DataFrame({'p': [1 / 3], 'class_name': ['001']})
     path = tmp_path / 'evaluation.xlsx'
@@ -365,7 +373,8 @@ def test_file_replay_preserves_count_evidence_even_when_pandas_would_round_it(tm
     original = source.read_bytes()
     with pytest.raises(ValueError, match='alias'):
         v2.build_report_pair(source, source, dev, source, layers=layers, overwrite=True)
-    assert source.read_bytes() == original and not dev.exists()
+    assert source.read_bytes() == original
+    assert not dev.exists()
     issues = v2.build_report_pair(source, table, dev, biz, layers=layers)
     assert [(i.model, i.class_name) for i in issues] == [
         ('candidate', '=part'),
@@ -462,7 +471,8 @@ def test_exact_large_training_counts_survive_filter_and_workbook_replay(tmp_path
     table = v2.read_metrics_table(source)
     assert [v2.training_count(x) for x in table.frame[TRAIN]] == list(counts.values())
     book = load_workbook(source)
-    observed = {row[4]: row[5] for row in book['Dataset counts'].values if row[3] == 'train'}
+    rows = book['Dataset counts'].iter_rows(values_only=True)
+    observed = {row[4]: row[5] for row in rows if row[3] == 'train'}
     assert {label: int(value) for label, value in observed.items()} == counts
     book.close()
     cfg = tmp_path / 'minimum.yaml'
@@ -528,7 +538,9 @@ def test_interrupted_pair_publication_can_be_retried_in_a_fresh_process(tmp_path
             os.link = stop_after_link
         build_report_pair(d/'source.xlsx',d/'source.xlsx',destination,d/'biz.xlsx',overwrite=overwrite)
     """)
-    result = subprocess.run([sys.executable, '-c', crash, str(tmp_path), str(overwrite)])
+    result = subprocess.run(
+        [sys.executable, '-c', crash, str(tmp_path), str(overwrite)], check=False
+    )
     assert result.returncode == 37
     dev, biz = tmp_path / 'dev.xlsx', tmp_path / 'biz.xlsx'
     assert dev.is_file()

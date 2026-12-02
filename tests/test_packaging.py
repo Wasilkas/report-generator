@@ -57,4 +57,5 @@ def test_wheel_resources_installed_entrypoint(tmp_path):
         capture_output=True,
         text=True,
     )
-    assert 'business' in result.stdout and 'dev' in result.stdout
+    assert 'business' in result.stdout
+    assert 'dev' in result.stdout

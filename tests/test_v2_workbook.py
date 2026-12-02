@@ -142,7 +142,7 @@ def test_utf16_manifest_rejects_doctype():
 
 
 @pytest.mark.parametrize(
-    'part,override,relationship',
+    ('part', 'override', 'relationship'),
     [
         (False, True, True),
         (False, True, False),
@@ -169,7 +169,7 @@ def test_optional_metadata_requires_all_three_package_records(part, override, re
 
 
 @pytest.mark.parametrize(
-    'path,field,value',
+    ('path', 'field', 'value'),
     [
         ('[Content_Types].xml', 'ContentType', 'text/plain'),
         ('[Content_Types].xml', 'PartName', FORMAT.path),
@@ -204,7 +204,7 @@ def test_ambiguous_metadata_zip_entries(path):
     stream = io.BytesIO(package(parts))
     with ZipFile(stream, 'a') as archive, pytest.warns(UserWarning, match='Duplicate name'):
         archive.writestr(path, parts[path])
-    with pytest.raises(ValueError, match='[Ww]orkbook metadata'):
+    with pytest.raises(ValueError, match=r'[Ww]orkbook metadata'):
         read_metadata(stream.getvalue(), FORMAT)
 
 
@@ -212,19 +212,19 @@ def test_unrelated_relationship_id_is_available_with_a_suffix(tmp_path):
     original, _, _ = characterized()
     with ZipFile(io.BytesIO(original)) as archive:
         relationships = ET.fromstring(archive.read('_rels/.rels'))
-    format = MetadataFormat(
+    layer = MetadataFormat(
         'customXml/owner.xml', 'urn:owner', 'owner', '1', relationships[0].attrib['Id']
     )
-    assert read_metadata(original, format) is None
+    assert read_metadata(original, layer) is None
     path = tmp_path / 'owner.xlsx'
     path.write_bytes(original)
-    annotate_workbook(path, banner_lines=[], metadata_texts={}, format=format, placement='bottom')
+    annotate_workbook(path, banner_lines=[], metadata_texts={}, format=layer, placement='bottom')
     with ZipFile(path) as archive:
         relationships = ET.fromstring(archive.read('_rels/.rels'))
-    assert next(rel.get('Id') for rel in relationships if rel.get('Target') == format.path) == (
-        format.relationship_id + '_'
+    assert next(rel.get('Id') for rel in relationships if rel.get('Target') == layer.path) == (
+        layer.relationship_id + '_'
     )
-    assert original_workbook(path.read_bytes(), format) == original
+    assert original_workbook(path.read_bytes(), layer) == original
 
 
 def test_recovery_checks_optional_metadata_inside_a_valid_outer_layer(tmp_path):
@@ -241,7 +241,7 @@ def test_recovery_checks_optional_metadata_inside_a_valid_outer_layer(tmp_path):
 
 
 @pytest.mark.parametrize(
-    'change,error',
+    ('change', 'error'),
     [('version', 'Unsupported'), ('fingerprint', 'fingerprint'), ('original', 'original content')],
 )
 def test_metadata_required_envelope_fields(change, error):
@@ -271,21 +271,22 @@ def test_nonapplication_metadata_envelope_and_literal_banner(tmp_path):
     original, _, _ = characterized()
     path = tmp_path / 'book.xlsx'
     path.write_bytes(original)
-    format = MetadataFormat(
+    layer = MetadataFormat(
         'customXml/acme.xml', 'urn:acme:metadata', 'report', '2026', 'acmeReport'
     )
     annotate_workbook(
         path,
         banner_lines=['=literal', '  Unicode 模型  '],
         metadata_texts={'owner': 'Acme', 'run': 'full-id'},
-        format=format,
+        format=layer,
     )
-    metadata = read_metadata(path.read_bytes(), format)
+    metadata = read_metadata(path.read_bytes(), layer)
     assert metadata.findtext('{urn:acme:metadata}owner') == 'Acme'
-    assert original_workbook(path.read_bytes(), format) == original
+    assert original_workbook(path.read_bytes(), layer) == original
     workbook = load_workbook(path)
     for sheet in workbook:
-        assert sheet['A1'].value == '=literal' and sheet['A1'].data_type == 's'
+        assert sheet['A1'].value == '=literal'
+        assert sheet['A1'].data_type == 's'
         assert sheet['A2'].value == '  Unicode 模型  '
     workbook.close()
 
@@ -318,7 +319,8 @@ def test_bottom_placement_keeps_coordinates_and_follows_drawings(tmp_path):
     workbook = load_workbook(path)
     main, other = workbook['Main sheet'], workbook['Other']
     # Original coordinates, formulas and dependent ranges are unchanged.
-    assert main['A1'].value == 'Class' and main['B3'].value == '=SUM($B$2:B2)'
+    assert main['A1'].value == 'Class'
+    assert main['B3'].value == '=SUM($B$2:B2)'
     assert other['A1'].value == "='Main sheet'!$B$2+1"
     assert main.tables['Results'].ref == 'A1:B2'
     assert main.auto_filter.ref == 'A1:B2'
@@ -389,12 +391,13 @@ def test_page_footer_escapes_codes_and_truncates_to_excel_limit(tmp_path):
         '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}oddFooter'
     ).text
     assert len(footer) <= 255
-    assert footer.startswith('&LRole: ') and footer.endswith('…')
+    assert footer.startswith('&LRole: ')
+    assert footer.endswith('…')
     assert (len(footer[len('&LRole: ') : -1])) % 2 == 0
 
 
 @pytest.mark.parametrize(
-    'kwargs,error',
+    ('kwargs', 'error'),
     [
         ({'placement': 'top', 'banner_lines': ['x'], 'page_footer': 'f'}, 'bottom placement'),
         ({'placement': 'top', 'banner_lines': ['x'], 'banner_links': [None]}, 'bottom placement'),
