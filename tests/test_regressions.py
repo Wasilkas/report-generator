@@ -129,9 +129,14 @@ def test_id_preserved(tmp_path, config):
 
 def test_business_boundaries_invalid_and_gross(config):
     biz = config.business
-    df = utils.add_goal_columns(
-        pd.DataFrame({'perebrak': [0.3, 0.6, 0.7, None], 'nedobrak': [0.2, 0.4, 0.1, 0.1]}), biz
-    )
+    frame = pd.DataFrame({'perebrak': [0.3, 0.6, 0.7, None], 'nedobrak': [0.2, 0.4, 0.1, 0.1]})
+    with pytest.warns(UserWarning) as caught:
+        df = utils.add_goal_columns(frame, biz)
+    # The absent F1 column and the one missing perebrak value are each reported.
+    assert [str(warning.message) for warning in caught] == [
+        "Unavailable business values in 'f1_score': 4/4 classes; rollout requires all criteria",
+        "Unavailable business values in 'perebrak': 1/4 classes; rollout requires all criteria",
+    ]
     assert df[biz.col_perebrak_target].tolist()[:3] == [1, 0, 0]
     assert df[biz.col_perebrak_gross].tolist()[:3] == [0, 0, 1]
     assert pd.isna(df.iloc[-1][biz.col_perebrak_target])

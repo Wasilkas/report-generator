@@ -46,6 +46,11 @@ minversion = "9.1"
 testpaths = ["tests"]
 addopts = ["--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
+filterwarnings = [
+    "error",
+    # pandas 2 announces the concat dtype rule that pandas 3 applies; the suite runs on both.
+    "ignore:The behavior of DataFrame concatenation with empty or all-NA entries:FutureWarning",
+]
 
 [tool.coverage.run]
 branch = true
