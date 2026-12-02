@@ -16,8 +16,14 @@ build/
 *.egg-info/
 *.egg
 
-# Ruff cache
+# Tool caches and coverage data
 .ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
 
 # IDE
 .vscode/
