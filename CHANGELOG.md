@@ -2,6 +2,47 @@
 
 <!-- version list -->
 
+## v0.5.0 (2026-12-02)
+
+### Bug Fixes
+
+- Guard read-only publication and expose count issue annotation
+  ([#12](https://github.com/Wasilkas/report-generator/pull/12),
+  [`788d4e2`](https://github.com/Wasilkas/report-generator/commit/788d4e22bebc3934a65d155e66b13eb9289fec68))
+
+- Reject case-insensitive diagnostic sheet collisions
+  ([#12](https://github.com/Wasilkas/report-generator/pull/12),
+  [`788d4e2`](https://github.com/Wasilkas/report-generator/commit/788d4e22bebc3934a65d155e66b13eb9289fec68))
+
+- Validate completed staging files and preserve historical manifest encodings
+  ([#12](https://github.com/Wasilkas/report-generator/pull/12),
+  [`788d4e2`](https://github.com/Wasilkas/report-generator/commit/788d4e22bebc3934a65d155e66b13eb9289fec68))
+
+### Continuous Integration
+
+- Align automatic changelog and releases with clearml-yolo
+  ([#10](https://github.com/Wasilkas/report-generator/pull/10),
+  [`edce6c5`](https://github.com/Wasilkas/report-generator/commit/edce6c5c343be30aae9667e7c9a5d8a0cd43bf79))
+
+- Guard semantic releases after pull request merges
+  ([#10](https://github.com/Wasilkas/report-generator/pull/10),
+  [`edce6c5`](https://github.com/Wasilkas/report-generator/commit/edce6c5c343be30aae9667e7c9a5d8a0cd43bf79))
+
+- Keep unmerged pull requests out of the release queue
+  ([#10](https://github.com/Wasilkas/report-generator/pull/10),
+  [`edce6c5`](https://github.com/Wasilkas/report-generator/commit/edce6c5c343be30aae9667e7c9a5d8a0cd43bf79))
+
+- Match the full release ref when confirming publication
+  ([#10](https://github.com/Wasilkas/report-generator/pull/10),
+  [`edce6c5`](https://github.com/Wasilkas/report-generator/commit/edce6c5c343be30aae9667e7c9a5d8a0cd43bf79))
+
+### Features
+
+- Expose staged outputs and validate workbook metadata declarations
+  ([#12](https://github.com/Wasilkas/report-generator/pull/12),
+  [`788d4e2`](https://github.com/Wasilkas/report-generator/commit/788d4e22bebc3934a65d155e66b13eb9289fec68))
+
+
 ## v0.4.0 (2026-12-01)
 
 ### Bug Fixes
