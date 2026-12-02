@@ -178,9 +178,8 @@ distinct from every other destination and every supplied input, including hard l
 and symlinks. Pass the original dashboard and configuration paths in `inputs` when
 a caller performs additional processing around `build_report_pair`.
 
-On Windows, staged files must be writable. Use `shutil.copyfile` when copying a
-read-only scratch workbook; it copies the contents and leaves the staged file writable.
-An existing read-only destination is protected even with overwrite enabled.
+Windows is not supported: `staged_outputs`, and every writer that publishes through
+it, raises `NotImplementedError` there.
 
 The default protects existing destinations. Pass `overwrite=True` to replace them.
 If publication raises an exception, the writer attempts to roll back the files it
@@ -188,7 +187,6 @@ already published. Concurrent readers can see a partially published set even whe
 all files eventually succeed.
 
 A process-lifetime OS lock coordinates writers sharing a destination directory.
-On Windows the lock uses a reserved empty file named `.report-generator.lock`.
 A terminated process can leave a partially visible set because each filesystem
 replacement is atomic individually. Repeat the write with the original paths,
 in their original order, and the same overwrite setting. For a partially created

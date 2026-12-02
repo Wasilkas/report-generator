@@ -1,10 +1,8 @@
 """Standalone rendering across the lexical, population, and package boundaries."""
 
 import csv
-import os
-import stat
 from pathlib import Path
-from shutil import copy2, copyfile
+from shutil import copyfile
 from tempfile import TemporaryDirectory
 
 import pandas as pd
@@ -254,33 +252,6 @@ def test_staged_outputs_requires_each_requested_file(tmp_path):
         staged_first.write_text('first')
     assert not first.exists()
     assert not second.exists()
-
-
-@pytest.mark.skipif(os.name != 'nt', reason='Windows read-only file attribute')
-@pytest.mark.parametrize('overwrite', [False, True])
-def test_readonly_staged_copy_is_rejected_before_publication_and_retry(tmp_path, overwrite):
-    source, first, second = [tmp_path / name for name in ('input', 'one', 'two')]
-    source.write_bytes(b'input')
-    source.chmod(stat.S_IREAD)
-    try:
-        if overwrite:
-            first.write_bytes(b'old')
-        with (  # noqa: PT012 - the error is raised when the staged context exits
-            pytest.raises(PermissionError, match='writable'),
-            v2.staged_outputs([first, second], inputs=[source], overwrite=overwrite) as staged,
-        ):
-            staged[0].write_bytes(b'new')
-            copy2(source, staged[1])
-        assert (first.read_bytes() if first.exists() else None) == (b'old' if overwrite else None)
-        assert not second.exists()
-        assert not list(tmp_path.glob('.report-generator-*'))
-        assert source.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY
-        with v2.staged_outputs([first, second], inputs=[source], overwrite=overwrite) as staged:
-            for stage in staged:
-                copyfile(source, stage)
-        assert first.read_bytes() == second.read_bytes() == b'input'
-    finally:
-        source.chmod(stat.S_IWRITE)
 
 
 def test_staged_outputs_preserves_a_dangling_destination(tmp_path):
