@@ -22,6 +22,8 @@ from report_generator.reports.dev.builder import DevReportBuilder
 FIXTURE = Path(__file__).parent / 'fixtures/legacy-characterization.json'
 BUSINESS_FIXTURE = Path(__file__).parent / 'fixtures/business-verdict-excluded.json'
 SCENARIOS = ['shared', 'disjoint', 'asymmetric', 'empty']
+_QUOTED = re.compile(r"'(?:[^'\\]|\\.)*'")
+_QUOTED_OR_OPTIONAL = re.compile(_QUOTED.pattern + r'|(?<![\w.])Optional\[')
 
 
 def scenario_sources(tmp_path, scenario):
@@ -68,14 +70,25 @@ def signature_spelling(signature):
     signature = signature.replace('pathlib._local.', 'pathlib.')
     signature = signature.replace('collections.abc.Callable', 'Callable')
     signature = re.sub(r"ForwardRef\(('[^']*')\)", r'\1', signature)
-    while (start := signature.find('Optional[')) >= 0:
-        end = depth = 0
-        for end in range(start + len('Optional'), len(signature)):
+    # Rewrite Optional[X] as X | None. Quoted text is skipped, so string defaults and
+    # Literal values stay exactly as rendered.
+    position = 0
+    while found := _QUOTED_OR_OPTIONAL.search(signature, position):
+        if found.group().startswith("'"):
+            position = found.end()
+            continue
+        depth, end = 1, found.end()
+        while depth:
+            if end >= len(signature):
+                raise ValueError(f'Unbalanced Optional[ in {signature!r}')
+            if quoted := _QUOTED.match(signature, end):
+                end = quoted.end()
+                continue
             depth += {'[': 1, ']': -1}.get(signature[end], 0)
-            if depth == 0:
-                break
-        inner = signature[start + len('Optional[') : end]
-        signature = signature[:start] + inner + ' | None' + signature[end + 1 :]
+            end += 1
+        inner = signature[found.end() : end - 1]
+        signature = signature[: found.start()] + inner + ' | None' + signature[end:]
+        position = found.start()
     return signature
 
 
