@@ -3,6 +3,7 @@
 import dataclasses
 import inspect
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -54,6 +55,30 @@ def scenario_sources(tmp_path, scenario):
     return sources
 
 
+def signature_spelling(signature):
+    """Reduce a rendered signature to one spelling of the same annotations.
+
+    Interpreters, pandas versions and the typing and collections.abc modules render
+    equal annotations differently. Parameter names, kinds, order, defaults and the
+    annotated types themselves stay significant.
+    """
+    # pandas 2 and 3 expose the same type under different module names.
+    signature = signature.replace(f'{pd.DataFrame.__module__}.DataFrame', 'pandas.DataFrame')
+    # Python 3.13 renders the private module that implements pathlib.Path.
+    signature = signature.replace('pathlib._local.', 'pathlib.')
+    signature = signature.replace('collections.abc.Callable', 'Callable')
+    signature = re.sub(r"ForwardRef\(('[^']*')\)", r'\1', signature)
+    while (start := signature.find('Optional[')) >= 0:
+        end = depth = 0
+        for end in range(start + len('Optional'), len(signature)):
+            depth += {'[': 1, ']': -1}.get(signature[end], 0)
+            if depth == 0:
+                break
+        inner = signature[start + len('Optional[') : end]
+        signature = signature[:start] + inner + ' | None' + signature[end + 1 :]
+    return signature
+
+
 def characterize(tmp_path):
     result = {'signatures': {}, 'cli': {}, 'workbooks': {}}
     for cls in [
@@ -67,13 +92,11 @@ def characterize(tmp_path):
         SheetNamesConfig,
         BusinessConfig,
     ]:
-        result['signatures'][cls.__name__] = str(inspect.signature(cls))
+        result['signatures'][cls.__name__] = signature_spelling(str(inspect.signature(cls)))
         for method in ['read', 'build', 'write', 'load', 'default', 'with_comparison_colors']:
             if hasattr(cls, method):
-                signature = str(inspect.signature(getattr(cls, method)))
-                # pandas 2 and 3 expose the same type under different module names.
-                result['signatures'][cls.__name__ + '.' + method] = signature.replace(
-                    f'{pd.DataFrame.__module__}.DataFrame', 'pandas.DataFrame'
+                result['signatures'][cls.__name__ + '.' + method] = signature_spelling(
+                    str(inspect.signature(getattr(cls, method)))
                 )
 
     def serial(value):
@@ -128,7 +151,11 @@ def characterize(tmp_path):
 
 
 def test_legacy_characterization(tmp_path):
-    assert characterize(tmp_path) == json.loads(FIXTURE.read_text())
+    expected = json.loads(FIXTURE.read_text())
+    expected['signatures'] = {
+        name: signature_spelling(text) for name, text in expected['signatures'].items()
+    }
+    assert characterize(tmp_path) == expected
 
 
 @pytest.mark.parametrize('scenario', SCENARIOS)
