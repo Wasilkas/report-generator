@@ -24,7 +24,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from openpyxl.formula.tokenizer import Tokenizer
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 
-from ._outputs import staged_outputs
+from report_generator.v2._outputs import staged_outputs
 
 _S = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 _R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'

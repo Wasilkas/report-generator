@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from ._outputs import staged_outputs
-from .counts import PopulationEvidence, _write_populations
-from .tables import write_literal_table
+from report_generator.v2._outputs import staged_outputs
+from report_generator.v2.counts import PopulationEvidence, _write_populations
+from report_generator.v2.tables import write_literal_table
 
 
 def write_candidate_workbook(

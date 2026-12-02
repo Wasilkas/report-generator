@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..app_config import CLASS_COL
-from ..core.calculator import _training_columns
-from ..core.counts import training_count
-from .workbook import MetadataLayer, original_workbook_layers
+from report_generator.app_config import CLASS_COL
+from report_generator.core.calculator import _training_columns
+from report_generator.core.counts import training_count
+from report_generator.v2.workbook import MetadataLayer, original_workbook_layers
 
 
 def _valid_id(value: object) -> bool:

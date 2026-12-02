@@ -9,9 +9,9 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from ..app_config import CLASS_COL
-from ..config import ColorsConfig, Config
-from .counts import excel_scalar
+from report_generator.app_config import CLASS_COL
+from report_generator.config import ColorsConfig, Config
+from report_generator.core.counts import excel_scalar
 
 # ── Static style constants (not configurable) ──────────────────────────────────
 

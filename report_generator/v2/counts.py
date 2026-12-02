@@ -12,12 +12,12 @@ from openpyxl.cell import Cell
 from openpyxl.comments import Comment
 from openpyxl.worksheet.worksheet import Worksheet
 
-from ..app_config import CLASS_COL
-from ..core.calculator import _find_train_col
-from ..core.counts import excel_scalar, training_count
-from ._outputs import staged_outputs
-from .metrics import MetricsTable
-from .workbook import MetadataLayer, original_workbook_layers
+from report_generator.app_config import CLASS_COL
+from report_generator.core.calculator import _find_train_col
+from report_generator.core.counts import excel_scalar, training_count
+from report_generator.v2._outputs import staged_outputs
+from report_generator.v2.metrics import MetricsTable
+from report_generator.v2.workbook import MetadataLayer, original_workbook_layers
 
 TRAIN_COLUMN = 'Количество примеров train'
 UNKNOWN_SHEET = 'Unknown training count'

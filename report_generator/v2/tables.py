@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from ..core.counts import excel_scalar
+from report_generator.core.counts import excel_scalar
 
 
 def write_literal_table(

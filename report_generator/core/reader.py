@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..app_config import CLASS_COL
+from report_generator.app_config import CLASS_COL
 
 
 class MetricsReader:
