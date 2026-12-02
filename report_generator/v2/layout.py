@@ -1,6 +1,7 @@
 """Present aggregate availability below newly generated report metric tables."""
 
 import re
+import warnings
 from copy import copy
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,16 @@ def compact_report_counts(path: Path, sheet_names: tuple[str, ...]) -> None:
     Call only on fresh developer report outputs, before identity annotation.
     Their metric headers occupy row 2 and generated coverage columns are trailing.
     The business report shows no availability counts and needs no compaction.
+
+    Deprecated: build the report with ``PresentationOptions(counts='below_table')``,
+    which writes this layout directly.
     """
+    warnings.warn(
+        'compact_report_counts is deprecated and will be removed in the next breaking '
+        "release; build the report with PresentationOptions(counts='below_table')",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     workbook = load_workbook(path)
     try:
         for sheet in workbook:

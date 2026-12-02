@@ -1,6 +1,7 @@
 """Structured presentation preserves exact labels and legacy populations."""
 
-from copy import copy
+import json
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -115,15 +116,12 @@ def test_annotate_count_issues_rejects_reserved_worksheets_before_publication(tm
     assert path.read_bytes() == original
 
 
-@pytest.mark.parametrize('scenario', ['shared', 'disjoint', 'asymmetric', 'empty'])
-@pytest.mark.parametrize('counts_layout', ['columns', 'below_table'])
-def test_structured_and_legacy_equivalent_calculations_and_layout(
-    tmp_path,
-    scenario,
-    counts_layout,
-):
-    # The business builder has one layout and its own tests; see test_business_layout.py.
-    legacy, builder = LegacyDev, DevReportBuilder
+SCENARIOS = ['shared', 'disjoint', 'asymmetric', 'empty']
+BELOW_TABLE_FIXTURE = Path(__file__).parent / 'fixtures/dev-below-table-layout.json'
+
+
+def scenario_tables(tmp_path, scenario):
+    """Write the new and prod inputs of one layout scenario and return their paths."""
     if scenario == 'disjoint':
         one, two = frame(['new'], [0.0]), frame(['deleted'], [0.8])
     else:
@@ -142,49 +140,86 @@ def test_structured_and_legacy_equivalent_calculations_and_layout(
     paths = [tmp_path / 'new.xlsx', tmp_path / 'prod.xlsx']
     for table, path in zip([one, two], paths, strict=True):
         table.to_excel(path, index=False)
+    return paths
+
+
+def colour(color):
+    """An openpyxl colour is an RGB string, a theme index or a palette index."""
+    return None if color is None else [color.type, color.value]
+
+
+def cell_record(cell):
+    """Describe one cell by what a reader sees; style identifiers are package-local."""
+    return [
+        cell.coordinate,
+        cell.value,
+        cell.data_type,
+        cell.number_format,
+        [cell.font.name, cell.font.sz, cell.font.b, colour(cell.font.color)],
+        [cell.fill.patternType, colour(cell.fill.fgColor)],
+        [cell.alignment.horizontal, cell.alignment.vertical, cell.alignment.wrap_text],
+    ]
+
+
+def layout_record(path):
+    workbook = load_workbook(path)
+    record = {
+        sheet.title: {
+            'cells': [cell_record(cell) for row in sheet for cell in row],
+            'freeze': sheet.freeze_panes,
+            'widths': {key: value.width for key, value in sheet.column_dimensions.items()},
+            'heights': {str(key): value.height for key, value in sheet.row_dimensions.items()},
+            'merges': str(sheet.merged_cells),
+        }
+        for sheet in workbook
+    }
+    workbook.close()
+    return json.loads(json.dumps(record, ensure_ascii=False))
+
+
+@pytest.mark.parametrize('scenario', SCENARIOS)
+def test_structured_and_legacy_equivalent_calculations_and_layout(tmp_path, scenario):
+    # The business builder has one layout and its own tests; see test_business_layout.py.
+    paths = scenario_tables(tmp_path, scenario)
     config = Config.load()
     old_path, new_path = tmp_path / 'old.xlsx', tmp_path / 'new-report.xlsx'
-    legacy(*(MetricsReader(path) for path in paths), config).build(old_path)
-    if counts_layout == 'below_table':
-        compact_report_counts(
-            old_path,
-            (config.sheet_names.model1, config.sheet_names.model2, config.sheet_names.comparison),
-        )
+    LegacyDev(*(MetricsReader(path) for path in paths), config).build(old_path)
     tables = [read_metrics_table(path) for path in paths]
     before = [table.frame.copy(deep=True) for table in tables]
-    builder(*tables, config, presentation=PresentationOptions(counts=counts_layout)).build(new_path)
-    old, new = load_workbook(old_path), load_workbook(new_path)
-    assert old.sheetnames == new.sheetnames
-    for old_sheet, new_sheet in zip(old, new, strict=True):
-        # The direct layout registers styles only after removing columns; style
-        # IDs are package-local, while the actual styles must remain equivalent.
-        for a, b in zip(old_sheet, new_sheet, strict=True):
-            for c, d in zip(a, b, strict=True):
-                assert (
-                    c.value,
-                    c.data_type,
-                    c.number_format,
-                    copy(c.font),
-                    copy(c.fill),
-                    copy(c.alignment),
-                ) == (
-                    d.value,
-                    d.data_type,
-                    d.number_format,
-                    copy(d.font),
-                    copy(d.fill),
-                    copy(d.alignment),
-                )
-        a, b = sheet_snapshot(old_sheet), sheet_snapshot(new_sheet)
-        a.pop('cells')
-        b.pop('cells')
-        assert a == b
-        assert old_sheet.max_row == new_sheet.max_row
-        assert old_sheet.max_column == new_sheet.max_column
+    DevReportBuilder(*tables, config, presentation=PresentationOptions(counts='columns')).build(
+        new_path
+    )
+    assert layout_record(new_path) == layout_record(old_path)
     for table, snapshot in zip(tables, before, strict=True):
         pd.testing.assert_frame_equal(table.frame, snapshot)
-    old.close()
-    new.close()
+
+
+@pytest.mark.parametrize('scenario', SCENARIOS)
+def test_below_table_counts_layout_matches_the_recorded_workbook(tmp_path, scenario):
+    paths = scenario_tables(tmp_path, scenario)
+    tables = [read_metrics_table(path) for path in paths]
+    before = [table.frame.copy(deep=True) for table in tables]
+    report = tmp_path / 'report.xlsx'
+    DevReportBuilder(
+        *tables, Config.load(), presentation=PresentationOptions(counts='below_table')
+    ).build(report)
+    expected = json.loads(BELOW_TABLE_FIXTURE.read_text(encoding='utf-8'))[scenario]
+    assert layout_record(report) == expected
+    for table, snapshot in zip(tables, before, strict=True):
+        pd.testing.assert_frame_equal(table.frame, snapshot)
+
+
+@pytest.mark.parametrize('scenario', SCENARIOS)
+def test_deprecated_count_compaction_still_produces_the_recorded_layout(tmp_path, scenario):
+    paths = scenario_tables(tmp_path, scenario)
+    config = Config.load()
+    report = tmp_path / 'report.xlsx'
+    LegacyDev(*(MetricsReader(path) for path in paths), config).build(report)
+    names = (config.sheet_names.model1, config.sheet_names.model2, config.sheet_names.comparison)
+    with pytest.warns(DeprecationWarning, match='compact_report_counts is deprecated'):
+        compact_report_counts(report, names)
+    expected = json.loads(BELOW_TABLE_FIXTURE.read_text(encoding='utf-8'))[scenario]
+    assert layout_record(report) == expected
 
 
 @pytest.mark.parametrize('builder', [DevReportBuilder, BusinessReportBuilder])
