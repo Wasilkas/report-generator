@@ -33,7 +33,7 @@ def table(sheet):
     for row in sheet.iter_rows(min_row=3):
         name = row[0].value
         if name == 'Среднее' or name in {'shared', 'new', 'deleted', 'filtered'}:
-            rows[name] = {key: cell for key, cell in zip(headers, row) if key}
+            rows[name] = {key: cell for key, cell in zip(headers, row, strict=True) if key}
     return rows
 
 
@@ -57,7 +57,7 @@ def test_union_saved_reports(tmp_path, builder, scenario):
         new, prod = frame(['shared', 'new'], [0.9, 0]), frame(['shared', 'deleted'], [0.5, 0.8])
         names, new_mean, prod_mean, shared_count = ['deleted', 'new', 'shared'], 0.45, 0.65, 1
     paths = [tmp_path / 'new.xlsx', tmp_path / 'prod.xlsx']
-    for data, path in zip([new, prod], paths):
+    for data, path in zip([new, prod], paths, strict=True):
         data.to_excel(path, index=False)
     output = tmp_path / 'out.xlsx'
     builder(*(MetricsReader(path) for path in paths), config).build(output)
@@ -71,7 +71,7 @@ def test_union_saved_reports(tmp_path, builder, scenario):
         ]
     ]
     business = builder is BusinessReportBuilder
-    assert list(one) == list(two) == list(diff) == names + ['Среднее']
+    assert list(one) == list(two) == list(diff) == [*names, 'Среднее']
     assert one['new']['f1_score'].value == 0
     assert one['new']['tp'].value == 0
     # The business layout shows neither identifiers nor AP columns.
@@ -107,13 +107,15 @@ def test_union_saved_reports(tmp_path, builder, scenario):
         if not business:
             assert diff['Среднее']['f1_score coverage'].value == '0/0'
     text = ' '.join(str(c.value) for ws in wb for row in ws for c in row)
-    assert 'собственный набор' in text and 'общих классов' in text
+    assert 'собственный набор' in text
+    assert 'общих классов' in text
     if scenario == 'asymmetric':
         assert one['filtered']['f1_score'].value == 'NA'
         assert two['filtered']['f1_score'].value == 0.7
         assert diff['filtered']['f1_score'].value == 'NA'
         exclusions = ' '.join(str(c.value) for row in wb[config.sheet_names.excluded] for c in row)
-        assert 'Мало примеров train' in exclusions and 'другой модели' in exclusions
+        assert 'Мало примеров train' in exclusions
+        assert 'другой модели' in exclusions
     if builder is BusinessReportBuilder:
         goal = config.business.col_perebrak_target
         assert one['deleted'][goal].value == 'NA'
@@ -133,7 +135,7 @@ def test_partial_columns_missing_and_per_model_identity(tmp_path, builder):
     prod['ID'] = ['prod-shared', 'prod-deleted']
     prod['precision'] = [0.4, 0.6]
     paths = [tmp_path / 'new.xlsx', tmp_path / 'prod.xlsx']
-    for data, path in zip([new, prod], paths):
+    for data, path in zip([new, prod], paths, strict=True):
         data.to_excel(path, index=False)
     output = tmp_path / 'out.xlsx'
     instance = builder(*(MetricsReader(path) for path in paths), config)
@@ -179,7 +181,7 @@ def test_empty_eligible_population(tmp_path, builder, both_filtered):
     new = frame(['shared'], [0.9], [5])
     prod = frame(['shared'], [0.5], [5 if both_filtered else 20])
     paths = [tmp_path / 'new.xlsx', tmp_path / 'prod.xlsx']
-    for data, path in zip([new, prod], paths):
+    for data, path in zip([new, prod], paths, strict=True):
         data.to_excel(path, index=False)
     output = tmp_path / 'out.xlsx'
     builder(*(MetricsReader(path) for path in paths), config).build(output)
@@ -208,14 +210,16 @@ def test_verdict_goal_population_excludes_display_placeholders(tmp_path):
     new.loc[1, 'perebrak'] = 0.7
     prod = frame(['shared', 'deleted'], [0.5, 0.5])
     paths = [tmp_path / 'new.xlsx', tmp_path / 'prod.xlsx']
-    for data, path in zip([new, prod], paths):
+    for data, path in zip([new, prod], paths, strict=True):
         data.to_excel(path, index=False)
     output = tmp_path / 'business.xlsx'
     BusinessReportBuilder(*(MetricsReader(path) for path in paths), config).build(output)
     wb = load_workbook(output)
     verdict = wb[config.sheet_names.verdict]
-    assert verdict['B4'].value == 0.5 and verdict['C4'].value == 1
-    assert verdict['B5'].value == 0.5 and verdict['C5'].value == 0
+    assert verdict['B4'].value == 0.5
+    assert verdict['C4'].value == 1
+    assert verdict['B5'].value == 0.5
+    assert verdict['C5'].value == 0
     assert verdict['E4'].value == verdict['E5'].value == 0
     assert verdict['E6'].value == 'Не к выкатке'
     one = table(wb[config.sheet_names.model1])
@@ -242,7 +246,7 @@ def test_invalid_business_source_has_no_saved_numeric_difference(
         prod = prod.rename(columns={source: metric})
     new.loc[0, metric] = invalid
     paths = [tmp_path / 'new.xlsx', tmp_path / 'prod.xlsx']
-    for data, path in zip([new, prod], paths):
+    for data, path in zip([new, prod], paths, strict=True):
         data.to_excel(path, index=False)
     output = tmp_path / 'business.xlsx'
     with pytest.warns(UserWarning, match='Unavailable business values'):

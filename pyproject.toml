@@ -72,10 +72,7 @@ max-complexity = 10
 # Tests assert on exact fixture values, private builder state and generated XML.
 # Scenario tests are long by design.
 "tests/**" = ["S101", "PLR2004", "SLF001", "ANN", "D", "INP001", "ARG001", "PLC0415",
-              "S314", "S404", "S603", "S607", "T201", "C901", "PLR0912", "PLR0915",
-              # TEMPORARY until the assertion-tightening change:
-              "PT006", "PT011", "PT012", "PT018", "PT030", "RUF043", "B905", "RUF005",
-              "A001", "UP031", "PD011", "PLW1510"]
+              "S314", "S404", "S603", "S607", "T201", "C901", "PLR0912", "PLR0915"]
 # Release tooling runs git and semantic-release from PATH and prints the outcome.
 "scripts/**" = ["T201", "S404", "S603", "S607", "INP001",
                 "C901"]  # TEMPORARY

@@ -84,9 +84,11 @@ def test_annotate_count_issues_recovers_layers_and_preserves_worksheet_annotatio
     book = load_workbook(path)
     try:
         metric = book['Metrics']
-        assert metric['A1'].value == 'Class' and metric['A1'].comment.text == 'Keep this comment'
+        assert metric['A1'].value == 'Class'
+        assert metric['A1'].comment.text == 'Keep this comment'
         assert metric.sheet_properties.tabColor.rgb == '00FF0000'
-        assert metric['B2'].value == '=1+2' and metric['B2'].number_format == '0.00%'
+        assert metric['B2'].value == '=1+2'
+        assert metric['B2'].number_format == '0.00%'
         assert book.active.title == 'Report issues'
         assert '2 unavailable training counts' in book.active['A1'].comment.text
         assert list(book.active.values)[1][0:2] == ('candidate', '=part')
@@ -138,7 +140,7 @@ def test_structured_and_legacy_equivalent_calculations_and_layout(
             [0, 0, 0] if scenario == 'empty' else [30, 30, 30],
         )
     paths = [tmp_path / 'new.xlsx', tmp_path / 'prod.xlsx']
-    for table, path in zip([one, two], paths):
+    for table, path in zip([one, two], paths, strict=True):
         table.to_excel(path, index=False)
     config = Config.load()
     old_path, new_path = tmp_path / 'old.xlsx', tmp_path / 'new-report.xlsx'
@@ -153,11 +155,11 @@ def test_structured_and_legacy_equivalent_calculations_and_layout(
     builder(*tables, config, presentation=PresentationOptions(counts=counts_layout)).build(new_path)
     old, new = load_workbook(old_path), load_workbook(new_path)
     assert old.sheetnames == new.sheetnames
-    for old_sheet, new_sheet in zip(old, new):
+    for old_sheet, new_sheet in zip(old, new, strict=True):
         # The direct layout registers styles only after removing columns; style
         # IDs are package-local, while the actual styles must remain equivalent.
-        for a, b in zip(old_sheet, new_sheet):
-            for c, d in zip(a, b):
+        for a, b in zip(old_sheet, new_sheet, strict=True):
+            for c, d in zip(a, b, strict=True):
                 assert (
                     c.value,
                     c.data_type,
@@ -179,7 +181,7 @@ def test_structured_and_legacy_equivalent_calculations_and_layout(
         assert a == b
         assert old_sheet.max_row == new_sheet.max_row
         assert old_sheet.max_column == new_sheet.max_column
-    for table, snapshot in zip(tables, before):
+    for table, snapshot in zip(tables, before, strict=True):
         pd.testing.assert_frame_equal(table.frame, snapshot)
     old.close()
     new.close()
@@ -269,7 +271,7 @@ def test_custom_translations_keep_metric_and_count_source_names(tmp_path):
 
 
 @pytest.mark.parametrize(
-    'labels,ids,error',
+    ('labels', 'ids', 'error'),
     [
         (['0001', '0001'], [1, 2], 'Duplicate classes'),
         (['0001', '1'], [1, 1], 'ID values'),

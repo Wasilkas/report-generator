@@ -193,13 +193,17 @@ def test_excel_compatibility_prefixes_stay_bound_after_annotation(tmp_path, plac
             ET.fromstring(content)  # every part stays well-formed
     for name in COMPAT_PARTS:
         expected = compat_bindings(source[name])
-        assert expected and all(uri == URIS.get(prefix) for _, _, prefix, uri in expected), name
+        assert expected, name
+        assert all(uri == URIS.get(prefix) for _, _, prefix, uri in expected), name
         assert compat_bindings(parts[name]) == expected, name
     workbook_bindings = compat_bindings(parts['xl/workbook.xml'])
     assert (f'{{{MC}}}Choice', 'Requires', 'x15', URIS['x15']) in workbook_bindings
-    assert ('{%s}absPath' % URIS['x15ac'], f'{{{MC}}}Ignorable', 'x15ac', URIS['x15ac']) in (
-        workbook_bindings
-    )
+    assert (
+        '{{{}}}absPath'.format(URIS['x15ac']),
+        f'{{{MC}}}Ignorable',
+        'x15ac',
+        URIS['x15ac'],
+    ) in (workbook_bindings)
     assert read_metadata(path.read_bytes(), FORMAT) is not None
     assert original_workbook(path.read_bytes(), FORMAT) == original
     workbook = load_workbook(path)
@@ -222,7 +226,7 @@ def test_named_prefix_already_serialized_with_the_same_uri_is_declared_once(tmp_
     root_tag = re.search(rb'<[^?][^>]*>', content).group()
     assert root_tag.count(b'xmlns:r=') == 1
     assert compat_bindings(content) == compat_bindings(source['xl/workbook.xml'])
-    assert ('{%s}workbook' % MAIN, f'{{{MC}}}Ignorable', 'r', REL) in compat_bindings(content)
+    assert (f'{{{MAIN}}}workbook', f'{{{MC}}}Ignorable', 'r', REL) in compat_bindings(content)
 
 
 @pytest.mark.parametrize(

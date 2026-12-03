@@ -144,7 +144,7 @@ def test_business_boundaries_invalid_and_gross(config):
     assert utils.classes_gross_not_target(df.iloc[:3], biz) == pytest.approx(1 / 3)
 
 
-@pytest.mark.parametrize('new,prod,expected', [(0, 0, [1, 1, 1]), (0.8, 0, [2, 1, 1])])
+@pytest.mark.parametrize(('new', 'prod', 'expected'), [(0, 0, [1, 1, 1]), (0.8, 0, [2, 1, 1])])
 def test_verdict_zero_baselines(config, new, prod, expected):
     def frame(f1):
         return utils.add_goal_columns(
@@ -188,7 +188,7 @@ def test_comparison_fill_at_configured_thresholds(tmp_path, builder):
     config = Config.load(settings)
     deltas = [0, 0.0625, 0.125, 0.1875, -0.0625]
     paths = [tmp_path / 'candidate.xlsx', tmp_path / 'baseline.xlsx']
-    for path, changes in zip(paths, [deltas, [0] * len(deltas)]):
+    for path, changes in zip(paths, [deltas, [0] * len(deltas)], strict=True):
         pd.DataFrame(
             {
                 CLASS_COL: [f'class{i}' for i in range(len(deltas))],
@@ -219,26 +219,26 @@ def test_comparison_fill_at_configured_thresholds(tmp_path, builder):
 
 
 @pytest.mark.parametrize(
-    'yaml',
+    ('yaml', 'message'),
     [
-        'unknown: 1',
-        'business:\n  unknown: 1',
-        'min_train_count: true',
-        'degradation_threshold: -1',
-        'business: []',
-        'colors: []',
-        '[]',
-        'business:\n  target_perebrak: .nan',
-        'sheet_names:\n  model1: Same\n  model2: same',
-        'sheet_names:\n  verdict: "bad/name"',
-        'ratio_cols: precision',
-        'business:\n  target_nedobrak: 2',
+        ('unknown: 1', 'Unknown configuration keys'),
+        ('business:\n  unknown: 1', 'Unknown configuration keys'),
+        ('min_train_count: true', 'min_train_count must be a finite number'),
+        ('degradation_threshold: -1', 'degradation_threshold must be a finite number'),
+        ('business: []', 'business must be a mapping'),
+        ('colors: []', 'colors must be a mapping'),
+        ('[]', 'config must be a mapping'),
+        ('business:\n  target_perebrak: .nan', 'target_perebrak must be a finite number'),
+        ('sheet_names:\n  model1: Same\n  model2: same', 'Worksheet names must be unique'),
+        ('sheet_names:\n  verdict: "bad/name"', 'Invalid Excel worksheet name'),
+        ('ratio_cols: precision', 'ratio_cols must be a list'),
+        ('business:\n  target_nedobrak: 2', 'target_nedobrak must be a finite number'),
     ],
 )
-def test_config_rejects_invalid(tmp_path, yaml):
+def test_config_rejects_invalid(tmp_path, yaml, message):
     path = tmp_path / 'config.yaml'
     path.write_text(yaml)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         Config.load(path)
 
 
@@ -246,7 +246,7 @@ def test_cli_selectors_errors_and_force(tmp_path):
     assert _coerce_sheet('name:1') == '1'
     assert _coerce_sheet('index:1') == 1
     assert _coerce_sheet('1') == 1
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='-1'):
         _coerce_sheet('index:-1')
     paths = inputs(tmp_path)
     runner = CliRunner()
@@ -254,10 +254,11 @@ def test_cli_selectors_errors_and_force(tmp_path):
     args = ['dev', *map(str, paths), str(output)]
     assert runner.invoke(cli, args).exit_code == 0
     assert runner.invoke(cli, args).exit_code != 0
-    assert runner.invoke(cli, args + ['--force']).exit_code == 0
+    assert runner.invoke(cli, [*args, '--force']).exit_code == 0
     paths[0].write_text('invalid workbook')
-    result = runner.invoke(cli, args + ['--force'])
-    assert result.exit_code != 0 and 'Error:' in result.output
+    result = runner.invoke(cli, [*args, '--force'])
+    assert result.exit_code != 0
+    assert 'Error:' in result.output
 
 
 def test_sample_import_and_generation(tmp_path):
@@ -291,26 +292,30 @@ def test_finite_macro_coverage_and_comparison_identity(config):
     assert row['ap50 coverage'] == '1/2'
     changed = replace(config, excluded_from_mean=frozenset({'f1_score'}))
     diff = ComparisonCalculator(changed).compute(frame, frame)
-    assert 'f1_score' in diff and 'Unfamiliar count' not in diff
+    assert 'f1_score' in diff
+    assert 'Unfamiliar count' not in diff
 
 
 @pytest.mark.parametrize(
-    'yaml',
+    ('yaml', 'message'),
     [
-        'null',
-        'colors: null',
-        'sheet_names: null',
-        'business: null',
-        'business:\n  column_translations: null',
-        'better_lower_cols: [f1_score]',
-        'business:\n  col_perebrak_target: f1_score',
-        'business:\n  col_perebrak_target: Same\n  col_nedobrak_target: Same',
+        ('null', 'config must be a mapping'),
+        ('colors: null', 'colors must be a mapping'),
+        ('sheet_names: null', 'sheet_names must be a mapping'),
+        ('business: null', 'business must be a mapping'),
+        ('business:\n  column_translations: null', 'column_translations must be a mapping'),
+        ('better_lower_cols: [f1_score]', 'Conflicting metric directions'),
+        ('business:\n  col_perebrak_target: f1_score', 'column name collision'),
+        (
+            'business:\n  col_perebrak_target: Same\n  col_nedobrak_target: Same',
+            'column name collision',
+        ),
     ],
 )
-def test_config_null_identity_conflicts(tmp_path, yaml):
+def test_config_null_identity_conflicts(tmp_path, yaml, message):
     path = tmp_path / 'bad.yaml'
     path.write_text(yaml)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=message):
         Config.load(path)
 
 
@@ -432,7 +437,7 @@ def test_invalid_ids(tmp_path, ids):
 
 def test_rollout_partial_class_and_zero_gross(config):
     biz = config.business
-    with pytest.warns(UserWarning):
+    with pytest.warns(UserWarning, match="Unavailable business values in 'f1_score': 1/2"):
         new = utils.add_goal_columns(
             pd.DataFrame({'f1_score': [0.9, None], 'perebrak': [0.1, 0.1], 'nedobrak': [0.1, 0.1]}),
             biz,
@@ -448,7 +453,8 @@ def test_rollout_partial_class_and_zero_gross(config):
         pd.DataFrame({'f1_score': [0.9], 'perebrak': [0.7], 'nedobrak': [0.1]}), biz
     )
     utils.write_verdict_sheet(ws, new, prod.iloc[:1], config)
-    assert ws['E5'].value == 0 and ws['D5'].value == 'NA'
+    assert ws['E5'].value == 0
+    assert ws['D5'].value == 'NA'
     assert ws['E6'].value == 'Не к выкатке'
 
 
@@ -481,7 +487,8 @@ def test_class_formula_like_names_remain_literal(tmp_path, config, builder):
     prod.save(paths[1])
     builder(*(MetricsReader(p) for p in paths), config).build(output, overwrite=True)
     excluded = load_workbook(output)[config.sheet_names.excluded]
-    assert excluded['A3'].value == '=literal' and excluded['A3'].data_type == 's'
+    assert excluded['A3'].value == '=literal'
+    assert excluded['A3'].data_type == 's'
 
 
 def test_recursive_config_keys_have_actionable_cli_error(tmp_path):

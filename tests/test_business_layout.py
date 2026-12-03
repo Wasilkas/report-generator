@@ -82,7 +82,7 @@ PROD = [
 def build(tmp_path, new, prod, config=None):
     config = config or Config.default()
     paths = [tmp_path / 'new.xlsx', tmp_path / 'prod.xlsx']
-    for data, path in zip([new, prod], paths):
+    for data, path in zip([new, prod], paths, strict=True):
         data.to_excel(path, index=False)
     output = tmp_path / 'business.xlsx'
     BusinessReportBuilder(*(MetricsReader(path) for path in paths), config).build(output)
@@ -141,7 +141,7 @@ def rows(sheet):
     for row in sheet.iter_rows(min_row=3):
         if row[0].value is None:
             break
-        table[row[0].value] = dict(zip(names, row))
+        table[row[0].value] = dict(zip(names, row, strict=True))
     return table
 
 
@@ -379,16 +379,17 @@ def test_comparison_legend_is_four_text_lines_in_column_a(tmp_path):
     assert sheet['A13'].fill.patternType is None
     for row in range(9, 14):
         for cell in sheet[row][1:]:
-            assert cell.value is None and cell.fill.patternType is None, cell.coordinate
+            assert cell.value is None, cell.coordinate
+            assert cell.fill.patternType is None, cell.coordinate
 
 
 def assert_same_cells(actual, expected):
     """Compare values, formats and fills; numbers may differ by float rounding."""
     assert actual.sheetnames == expected.sheetnames
-    for one, two in zip(actual, expected):
+    for one, two in zip(actual, expected, strict=True):
         assert one.dimensions == two.dimensions, one.title
-        for row_one, row_two in zip(one, two):
-            for a, b in zip(row_one, row_two):
+        for row_one, row_two in zip(one, two, strict=True):
+            for a, b in zip(row_one, row_two, strict=True):
                 where = f'{one.title}!{a.coordinate}'
                 if isinstance(b.value, (int, float)):
                     assert a.value == pytest.approx(b.value, rel=1e-12, abs=1e-12), where
@@ -409,7 +410,7 @@ def test_structured_builder_writes_the_same_workbook_from_tables(tmp_path):
     v2.BusinessReportBuilder(*tables, config).build(output)
     # The legacy inputs went through an Excel file, the tables did not.
     assert_same_cells(load_workbook(output), legacy)
-    for table, frame in zip(tables, before):
+    for table, frame in zip(tables, before, strict=True):
         pd.testing.assert_frame_equal(table.frame, frame)
 
 
@@ -443,7 +444,7 @@ def test_structured_builder_never_replaces_an_input_workbook(tmp_path):
 
 def test_command_line_writes_the_fixed_column_layout(tmp_path):
     paths = [tmp_path / 'new.xlsx', tmp_path / 'prod.xlsx']
-    for data, path in zip([dashboard(NEW), dashboard(PROD)], paths):
+    for data, path in zip([dashboard(NEW), dashboard(PROD)], paths, strict=True):
         data.to_excel(path, index=False)
     output = tmp_path / 'out.xlsx'
     result = CliRunner().invoke(cli, ['business', *map(str, paths), str(output)])
