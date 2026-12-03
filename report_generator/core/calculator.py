@@ -92,13 +92,13 @@ def exclude_unmatched(
         count = row[train_col1] if train_col1 else None
         rows.append(
             {CLASS_COL: cls, TRAIN_COUNT_DISPLAY_COL: count, REASON_COL: 'Только в новой модели'}
-        )  # noqa: E501
+        )
     for cls in sorted(only_in_2):
         row = df2.loc[df2[CLASS_COL] == cls].iloc[0]
         count = row[train_col2] if train_col2 else None
         rows.append(
             {CLASS_COL: cls, TRAIN_COUNT_DISPLAY_COL: count, REASON_COL: 'Только в прод модели'}
-        )  # noqa: E501
+        )
 
     cols = [CLASS_COL, TRAIN_COUNT_DISPLAY_COL, REASON_COL]
     excluded_unmatched = pd.DataFrame(rows, columns=cols)

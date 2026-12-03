@@ -188,7 +188,7 @@ class _ManifestBuilder(ET.TreeBuilder):
 def _manifest(archive: ZipFile, names: list[str], path: str, tag: str) -> ET.Element:
     if names.count(path) != 1:
         raise ValueError(f'Workbook metadata requires exactly one {path}')
-    parser = ET.XMLParser(target=_ManifestBuilder())
+    parser = ET.XMLParser(target=_ManifestBuilder())  # noqa: S314 - the builder rejects DTDs
     try:
         root = ET.fromstring(archive.read(path), parser=parser)  # noqa: S314 - DTDs rejected above
     except ET.ParseError as error:

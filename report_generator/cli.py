@@ -1,4 +1,4 @@
-"""CLI entry point for the report generator (powered by Click).
+r"""CLI entry point for the report generator (powered by Click).
 
 Usage examples
 --------------
@@ -12,7 +12,7 @@ Usage examples
     python -m report_generator.cli business аммп_новая.xlsx аммп_прод.xlsx report_biz.xlsx
 
 # Explicit sheet names inside the Excel files:
-    python -m report_generator.cli dev m1.xlsx m2.xlsx out.xlsx \\
+    python -m report_generator.cli dev m1.xlsx m2.xlsx out.xlsx \
         --sheet1 "Новая" --sheet2 "Sheet1"
 """
 
