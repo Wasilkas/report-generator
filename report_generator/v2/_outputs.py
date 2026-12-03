@@ -3,7 +3,7 @@
 import hashlib
 import os
 import re
-import stat
+import sys
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -17,29 +17,16 @@ def _aliases(left: Path, right: Path) -> bool:
 @contextmanager
 def _directory_lock(directory: Path) -> Iterator[None]:
     """The OS releases the lock when the process closes the handle or terminates."""
+    # POSIX only. Imported here so that the package still imports on other platforms.
+    import fcntl  # noqa: PLC0415
+
     directory.mkdir(parents=True, exist_ok=True)
-    if os.name == 'nt':
-        import msvcrt
-
-        # Windows locks byte ranges, including ranges past EOF. Keep this empty
-        # shared file in place: deleting it would split concurrent lock owners.
-        with (directory / '.report-generator.lock').open('a+b') as handle:
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
-            try:
-                yield
-            finally:
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-    else:
-        import fcntl
-
-        fd = os.open(directory, os.O_RDONLY)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            yield
-        finally:
-            os.close(fd)
+    fd = os.open(directory, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
 
 
 def _digest(path: Path) -> str:
@@ -50,35 +37,19 @@ def _digest(path: Path) -> str:
     return sha.hexdigest()
 
 
-def _make_private_file_removable(path: Path) -> None:
-    # Windows refuses to unlink read-only files, including a copy2() result.
-    # Never change attributes shared with an input, destination or other hard link.
-    if os.name == 'nt' and path.is_file() and not path.is_symlink():
-        info = path.stat()
-        if info.st_nlink == 1 and info.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
-            path.chmod(stat.S_IWRITE)
-
-
 def _discard_stage(source: Path) -> None:
-    _make_private_file_removable(source)
     rmtree(source.parent)
 
 
 def _clean_stage(source: Path) -> None:
     for name in _stage_files(source):
-        path = source.parent / name
-        _make_private_file_removable(path)
-        path.unlink(missing_ok=True)
+        (source.parent / name).unlink(missing_ok=True)
     if source.parent.exists():
         source.parent.rmdir()
 
 
 def _stage_files(source: Path) -> set[str]:
-    names = {source.name, 'previous', 'exclusive.sha256'}
-    if os.name == 'nt':
-        # A writer working on this staged output locks its private directory.
-        names.add('.report-generator.lock')
-    return names
+    return {source.name, 'previous', 'exclusive.sha256'}
 
 
 def _recover_partial_creation(targets: list[Path], staged: list[Path]) -> None:
@@ -113,7 +84,10 @@ def staged_outputs(
 
     Existing outputs require explicit overwrite. Inputs and outputs must be distinct.
     Publication is atomic per file, so a reader can observe an incomplete set.
+    Windows is not supported.
     """
+    if sys.platform == 'win32':
+        raise NotImplementedError('staged_outputs is not supported on Windows')
     destinations = [Path(path) for path in paths]
     targets = [path.resolve() for path in destinations]
     sources = [Path(path).resolve() for path in inputs]
@@ -144,9 +118,6 @@ def staged_outputs(
         for target in targets:
             if target.exists() and not target.is_file():
                 raise IsADirectoryError(target)
-            if os.name == 'nt' and overwrite and target.exists():
-                if target.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
-                    raise PermissionError(f'Cannot replace read-only destination: {target}')
         for source in staged:
             if source.parent.is_symlink():
                 raise ValueError(f'Staging path must not be a symlink: {source.parent}')
@@ -176,8 +147,6 @@ def staged_outputs(
             if any(entry != source for entry in source.parent.iterdir()):
                 raise ValueError(f'Staging directory contains additional outputs: {source.parent}')
             identity = source.stat()
-            if os.name == 'nt' and identity.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY:
-                raise PermissionError(f'Staged output must be writable: {source}')
             key = (identity.st_dev, identity.st_ino)
             if key in occupied:
                 raise ValueError(

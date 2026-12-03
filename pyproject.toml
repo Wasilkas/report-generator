@@ -81,7 +81,6 @@ max-complexity = 10
 # TEMPORARY ratchet: each entry leaves with the change that fixes its findings.
 "report_generator/**" = [
     "ANN001", "ANN202", "ANN401",            # annotations, with strict mypy
-    "PLC0415",                               # platform imports in v2/_outputs.py
     "C901", "PLR0912", "PLR0915",            # complexity hotspots
     "A001", "A002", "PLR2004", "SLF001", "ARG002", "PTH123", "SIM102", "SIM117",
     "T201", "TRY004", "TRY300", "TRY301", "B027", "UP035", "PYI025",
@@ -99,8 +98,7 @@ enable_error_code = ["ignore-without-code", "truthy-bool", "possibly-undefined",
 [[tool.mypy.overrides]]
 # TEMPORARY ratchet: a module leaves this list once it is strict-clean.
 module = ["report_generator.reports.*", "report_generator.core.writer", "report_generator.cli",
-          "report_generator.v2.reports", "report_generator.v2.counts",
-          "report_generator.v2._outputs"]
+          "report_generator.v2.reports", "report_generator.v2.counts"]
 ignore_errors = true
 
 [tool.pytest.ini_options]
