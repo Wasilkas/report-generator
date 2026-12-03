@@ -4,13 +4,17 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Literal, override
 
+import pandas as pd
 from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Font
+from openpyxl.worksheet.worksheet import Worksheet
 from pandas.api.types import is_integer_dtype
 
 from report_generator.config import Config
+from report_generator.core.reader import MetricsReader
+from report_generator.core.writer import ExcelSheetWriter
 from report_generator.reports.business.builder import (
     BusinessReportBuilder as LegacyBusinessReportBuilder,
 )
@@ -53,12 +57,15 @@ class PresentationOptions:
         object.__setattr__(self, 'count_labels', dict(self.count_labels))
 
 
-class _TableReader:
-    def __init__(self, table: MetricsTable) -> None:
-        self.table = table
-        self.file_path = table.source_path or Path(table.source_name)
+class _TableReader(MetricsReader):
+    """Serve a supplied table where the legacy builders expect a workbook reader."""
 
-    def read(self):
+    def __init__(self, table: MetricsTable) -> None:
+        super().__init__(table.source_path or Path(table.source_name))
+        self.table = table
+
+    @override
+    def read(self) -> pd.DataFrame:
         return self.table.frame.copy(deep=True)
 
 
@@ -85,9 +92,11 @@ class _TableInputs:
 class _StructuredPresentation(_TableInputs):
     def _init_presentation(self, presentation: PresentationOptions) -> None:
         self._presentation = presentation
-        self._pending_counts = {}
+        self._pending_counts: dict[str, list[tuple[str, str]]] = {}
 
-    def _write_metrics(self, writer, sheet, frame, *, sheet_title):
+    def _write_metrics(
+        self, writer: ExcelSheetWriter, sheet: Worksheet, frame: pd.DataFrame, *, sheet_title: str
+    ) -> int:
         if self._presentation.counts == 'columns':
             return writer.write(sheet, frame, sheet_title=sheet_title)
         # The calculator appends generated coverage columns. Identify the
@@ -116,7 +125,7 @@ class _StructuredPresentation(_TableInputs):
         self._pending_counts[sheet.title] = counts
         return writer.write(sheet, frame.drop(columns=columns), sheet_title=sheet_title)
 
-    def _finish_metrics_sheet(self, sheet):
+    def _finish_metrics_sheet(self, sheet: Worksheet) -> None:
         counts = self._pending_counts.pop(sheet.title, [])
         if not counts:
             return
