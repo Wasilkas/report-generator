@@ -8,7 +8,7 @@ from typing import Any
 
 import pandas as pd
 from openpyxl import Workbook, load_workbook
-from openpyxl.cell import Cell
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.comments import Comment
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -106,7 +106,8 @@ def partition_counts(
 def _append(sheet: Worksheet, values: Sequence[Any]) -> None:
     cells = []
     for value in values:
-        cell = Cell(sheet, value='NA' if pd.isna(value) else excel_scalar(value))
+        # append() assigns the row and column of a cell it is given.
+        cell = WriteOnlyCell(sheet, value='NA' if pd.isna(value) else excel_scalar(value))
         if isinstance(cell.value, str):
             cell.data_type = 's'
         cells.append(cell)
