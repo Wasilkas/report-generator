@@ -2,6 +2,90 @@
 
 <!-- version list -->
 
+## v0.6.0 (2026-12-03)
+
+### Bug Fixes
+
+- Replace deprecated pandas Excel parsing and assert expected warnings
+  ([#22](https://github.com/Wasilkas/report-generator/pull/22),
+  [`3151227`](https://github.com/Wasilkas/report-generator/commit/3151227fe1615d40e4e664b11ea96dff0fbd72b8))
+
+### Build System
+
+- Add local pytest and coverage configuration
+  ([`328c7df`](https://github.com/Wasilkas/report-generator/commit/328c7df6f2b12b3e9b06395f83b28e8bced98a1c))
+
+- Raise the openpyxl floor to 3.1.3
+  ([`6f59ba2`](https://github.com/Wasilkas/report-generator/commit/6f59ba21031d0285f54e6e56345d4c216eb591e4))
+
+- Raise the openpyxl floor to 3.1.5
+  ([`a3c67e8`](https://github.com/Wasilkas/report-generator/commit/a3c67e8b054f235d4eec1e9598dab21493c48682))
+
+- Require Python 3.12 and verified dependency floors
+  ([`3cdc8f7`](https://github.com/Wasilkas/report-generator/commit/3cdc8f74dd8c4ca4309d60c45f392e6925a730da))
+
+### Chores
+
+- **lint**: Enable ruff ALL with documented ignores and a temporary baseline
+  ([#24](https://github.com/Wasilkas/report-generator/pull/24),
+  [`195147e`](https://github.com/Wasilkas/report-generator/commit/195147ee35db1a31c1905845827fd966bdd23beb))
+
+- **types**: Add strict mypy with a shrinking legacy override
+  ([#34](https://github.com/Wasilkas/report-generator/pull/34),
+  [`2ae4d9d`](https://github.com/Wasilkas/report-generator/commit/2ae4d9d2fc265e21ec98700d8f643543b73e7380))
+
+### Continuous Integration
+
+- Run lint, format and tests on pull requests
+  ([#20](https://github.com/Wasilkas/report-generator/pull/20),
+  [`04c5a92`](https://github.com/Wasilkas/report-generator/commit/04c5a92540f343a5b3c0cc94612e6b3a94846c10))
+
+- Trigger releases on push to main ([#46](https://github.com/Wasilkas/report-generator/pull/46),
+  [`5070f0b`](https://github.com/Wasilkas/report-generator/commit/5070f0b02e018a13ac6ed981711d62b32c63858e))
+
+### Features
+
+- Deprecate exclude_unmatched and compact_report_counts
+  ([#32](https://github.com/Wasilkas/report-generator/pull/32),
+  [`e1f1af0`](https://github.com/Wasilkas/report-generator/commit/e1f1af0a169609675292195f718733d7015c2612))
+
+- Ship type information for the public API
+  ([#42](https://github.com/Wasilkas/report-generator/pull/42),
+  [`f1cece1`](https://github.com/Wasilkas/report-generator/commit/f1cece1e3cded4b6500e517b114536e830642488))
+
+### Refactoring
+
+- Remove unsupported Windows code paths
+  ([#36](https://github.com/Wasilkas/report-generator/pull/36),
+  [`304a971`](https://github.com/Wasilkas/report-generator/commit/304a971c4d65d02230f0fb7dc602593699655446))
+
+- State zip length invariants and drop the blind except
+  ([#30](https://github.com/Wasilkas/report-generator/pull/30),
+  [`66f4b3e`](https://github.com/Wasilkas/report-generator/commit/66f4b3ed7344868996dd277f1a7c731cb9aeeef5))
+
+- Use absolute imports ([#26](https://github.com/Wasilkas/report-generator/pull/26),
+  [`a9b07a7`](https://github.com/Wasilkas/report-generator/commit/a9b07a7e853670d80ea0b8ecb98094bbd7c73e4d))
+
+- **types**: Make table readers satisfy the metrics reader contract
+  ([#40](https://github.com/Wasilkas/report-generator/pull/40),
+  [`c3bdf2f`](https://github.com/Wasilkas/report-generator/commit/c3bdf2fcd11caa291f868fcf7abaf9f27c176cbe))
+
+- **types**: Narrow openpyxl sheets and cells in legacy builders
+  ([#38](https://github.com/Wasilkas/report-generator/pull/38),
+  [`6280c25`](https://github.com/Wasilkas/report-generator/commit/6280c25b00444bb788e2093ee92af76a9c7a7a1a))
+
+### Testing
+
+- Keep quoted text out of the Optional rewrite
+  ([`8828ac1`](https://github.com/Wasilkas/report-generator/commit/8828ac1cb439a83e8ec377b6b229779f4acb4493))
+
+- Normalise legacy signature spelling across Python versions
+  ([`fc6e56c`](https://github.com/Wasilkas/report-generator/commit/fc6e56cef7e59081fe03fe998f3131b7a78140d8))
+
+- Tighten pytest assertions ([#28](https://github.com/Wasilkas/report-generator/pull/28),
+  [`c1814bb`](https://github.com/Wasilkas/report-generator/commit/c1814bbb595ccf8694f443221c68f88d2852b7ca))
+
+
 ## v0.5.0 (2026-12-02)
 
 ### Bug Fixes
