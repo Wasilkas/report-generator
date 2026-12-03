@@ -6,6 +6,8 @@
 
 ## Установка и запуск
 
+Требуется Python 3.12 или новее.
+
 ```bash
 pip install git+https://github.com/Wasilkas/report-generator.git
 

@@ -3,11 +3,12 @@
 import re
 import subprocess
 import sys
-
 import tomllib
 
+from release_lock import with_root_version
+
 MAIN = 'refs/heads/main'
-RELEASE_PATHS = {'CHANGELOG.md', 'pyproject.toml'}
+RELEASE_PATHS = {'CHANGELOG.md', 'pyproject.toml', 'uv.lock'}
 
 
 def output(*args: str) -> str:
@@ -76,11 +77,15 @@ def release() -> None:
     if output('git', 'rev-list', '--parents', '-n', '1', released) != f'{released} {base}':
         raise ValueError('release must create exactly one commit on the selected source')
     if set(output('git', 'diff', '--name-only', base, released).splitlines()) != RELEASE_PATHS:
-        raise ValueError('release must change only pyproject.toml and CHANGELOG.md')
+        raise ValueError('release must change only pyproject.toml, uv.lock and CHANGELOG.md')
     after = tomllib.loads(output('git', 'show', f'{released}:pyproject.toml'))
     before['project']['version'] = version
     if before != after:
         raise ValueError('release must change only project.version in pyproject.toml')
+    if output('git', 'show', f'{released}:uv.lock') != with_root_version(
+        output('git', 'show', f'{base}:uv.lock'), version
+    ):
+        raise ValueError('release must change only the root package version in uv.lock')
     identity = tag_identity(tag)
     if output('git', 'rev-parse', f'{tag}^{{commit}}') != released:
         raise ValueError(f'{tag} must target the release commit')
