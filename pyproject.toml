@@ -77,10 +77,9 @@ max-complexity = 10
 "scripts/**" = ["T201", "S404", "S603", "S607", "INP001",
                 "C901"]  # TEMPORARY
 "create_test_data.py" = ["T201", "S311",
-                         "B905", "C901"]  # TEMPORARY
+                         "C901"]  # TEMPORARY
 # TEMPORARY ratchet: each entry leaves with the change that fixes its findings.
 "report_generator/**" = [
-    "B905", "BLE001", "S110",                # strict zip and the blind except
     "ANN001", "ANN202", "ANN401",            # annotations, with strict mypy
     "PLC0415",                               # platform imports in v2/_outputs.py
     "C901", "PLR0912", "PLR0915",            # complexity hotspots
