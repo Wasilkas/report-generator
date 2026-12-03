@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  # No branch filter: pull requests stacked on another task branch are checked too.
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.11.32'
+          python-version: '3.12'
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked python tests/check_shared_docs.py
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The coverage floor is enforced on the interpreter it was measured on.
+          - python: '3.12'
+            pytest-args: --cov
+          - python: '3.13'
+            pytest-args: ''
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.11.32'
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --locked pytest ${{ matrix.pytest-args }}
+
+  lowest:
+    # The declared dependency floors must stay installable and pass the suite.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          version: '0.11.32'
+          python-version: ${{ matrix.python }}
+      - run: >-
+          uv run --isolated --no-project --resolution lowest-direct
+          --with-editable . --with 'pytest>=9.1,<10' pytest -q
