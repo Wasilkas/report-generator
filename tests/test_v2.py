@@ -143,35 +143,53 @@ def scenario_tables(tmp_path, scenario):
     return paths
 
 
-def colour(color):
+def plain(value):
     """An openpyxl colour is an RGB string, a theme index or a palette index."""
-    return None if color is None else [color.type, color.value]
+    return [value.type, value.value] if hasattr(value, 'rgb') else value
 
 
 def cell_record(cell):
     """Describe one cell by what a reader sees; style identifiers are package-local."""
+    font, fill, alignment, border = cell.font, cell.fill, cell.alignment, cell.border
     return [
         cell.coordinate,
         cell.value,
         cell.data_type,
         cell.number_format,
-        [cell.font.name, cell.font.sz, cell.font.b, colour(cell.font.color)],
-        [cell.fill.patternType, colour(cell.fill.fgColor)],
-        [cell.alignment.horizontal, cell.alignment.vertical, cell.alignment.wrap_text],
+        [
+            plain(getattr(font, name))
+            for name in ('name', 'sz', 'b', 'i', 'u', 'strike', 'vertAlign', 'color')
+        ],
+        [plain(getattr(fill, name)) for name in ('patternType', 'fgColor', 'bgColor')],
+        [
+            getattr(alignment, name)
+            for name in (
+                'horizontal',
+                'vertical',
+                'wrap_text',
+                'text_rotation',
+                'indent',
+                'shrink_to_fit',
+            )
+        ],
+        [getattr(border, side).style for side in ('left', 'right', 'top', 'bottom')],
     ]
 
 
 def layout_record(path):
     workbook = load_workbook(path)
     record = {
-        sheet.title: {
-            'cells': [cell_record(cell) for row in sheet for cell in row],
-            'freeze': sheet.freeze_panes,
-            'widths': {key: value.width for key, value in sheet.column_dimensions.items()},
-            'heights': {str(key): value.height for key, value in sheet.row_dimensions.items()},
-            'merges': str(sheet.merged_cells),
-        }
-        for sheet in workbook
+        'order': workbook.sheetnames,
+        'sheets': {
+            sheet.title: {
+                'cells': [cell_record(cell) for row in sheet for cell in row],
+                'freeze': sheet.freeze_panes,
+                'widths': {key: value.width for key, value in sheet.column_dimensions.items()},
+                'heights': {str(key): value.height for key, value in sheet.row_dimensions.items()},
+                'merges': str(sheet.merged_cells),
+            }
+            for sheet in workbook
+        },
     }
     workbook.close()
     return json.loads(json.dumps(record, ensure_ascii=False))
