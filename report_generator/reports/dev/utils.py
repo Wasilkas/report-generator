@@ -42,4 +42,4 @@ def write_excluded_sheet(ws: Worksheet, excluded: pd.DataFrame, config: Config) 
     for c_idx, col in enumerate(excluded.columns, 1):
         ws.column_dimensions[get_column_letter(c_idx)].width = col_widths.get(col, 20)
 
-    ws.freeze_panes = ws.cell(3, 1)
+    ws.freeze_panes = ws.cell(3, 1).coordinate

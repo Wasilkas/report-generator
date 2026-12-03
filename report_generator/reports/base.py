@@ -4,6 +4,8 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 
 import pandas as pd
+from openpyxl import Workbook
+from openpyxl.worksheet.worksheet import Worksheet
 
 from report_generator.app_config import CLASS_COL, REASON_COL, TRAIN_COUNT_DISPLAY_COL
 from report_generator.config import Config
@@ -14,6 +16,15 @@ from report_generator.core.calculator import (
     _find_train_col,
 )
 from report_generator.core.reader import MetricsReader
+from report_generator.core.writer import ExcelSheetWriter
+
+
+def _active_sheet(workbook: Workbook) -> Worksheet:
+    """Return the worksheet a new workbook starts with."""
+    sheet = workbook.active
+    if not isinstance(sheet, Worksheet):
+        raise TypeError('The workbook has no active worksheet')
+    return sheet
 
 
 class BaseReportBuilder(ABC):
@@ -47,7 +58,9 @@ class BaseReportBuilder(ABC):
                 f'Output already exists: {output_path}; use --force to replace it'
             )
 
-    def _prepare(self, raw1: pd.DataFrame, raw2: pd.DataFrame):
+    def _prepare(
+        self, raw1: pd.DataFrame, raw2: pd.DataFrame
+    ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         df1, train1 = self._filter.split(raw1)
         df2, train2 = self._filter.split(raw2)
         common = set(df1[CLASS_COL]) & set(df2[CLASS_COL])
@@ -115,11 +128,13 @@ class BaseReportBuilder(ABC):
     def _population_note(cls, df1: pd.DataFrame, df2: pd.DataFrame) -> str:
         return ' '.join(cls._population_note_lines(df1, df2))
 
-    def _write_metrics(self, writer, sheet, frame, *, sheet_title):
+    def _write_metrics(
+        self, writer: ExcelSheetWriter, sheet: Worksheet, frame: pd.DataFrame, *, sheet_title: str
+    ) -> int:
         """Render metrics through the shared writer; legacy layout stays unchanged."""
         return writer.write(sheet, frame, sheet_title=sheet_title)
 
-    def _finish_metrics_sheet(self, sheet):
+    def _finish_metrics_sheet(self, sheet: Worksheet) -> None:
         """Compatibility hook for explicitly requested structured presentation."""
 
     @abstractmethod

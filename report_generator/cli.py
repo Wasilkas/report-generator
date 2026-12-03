@@ -16,7 +16,9 @@ Usage examples
         --sheet1 "Новая" --sheet2 "Sheet1"
 """
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
@@ -53,7 +55,7 @@ def _coerce_sheet(value: str) -> str | int:
 # ── Shared options ─────────────────────────────────────────────────────────────
 
 
-def _shared_options(f):
+def _shared_options[F: Callable[..., Any]](f: F) -> F:
     for decorator in reversed(
         [
             click.argument('model1', type=click.Path(exists=True, dir_okay=False, path_type=Path)),

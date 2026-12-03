@@ -1,6 +1,7 @@
 """BusinessReportBuilder: assembles the business-oriented Excel report."""
 
 from pathlib import Path
+from typing import override
 
 import pandas as pd
 from openpyxl import Workbook
@@ -9,7 +10,7 @@ from report_generator.app_config import CLASS_COL
 from report_generator.config import Config
 from report_generator.core.reader import MetricsReader
 from report_generator.core.writer import ExcelSheetWriter, write_comparison_legend
-from report_generator.reports.base import BaseReportBuilder
+from report_generator.reports.base import BaseReportBuilder, _active_sheet
 from report_generator.reports.business.utils import (
     add_goal_columns,
     build_comparison_color_fn,
@@ -70,6 +71,7 @@ class BusinessReportBuilder(BaseReportBuilder):
         table = to_percentage(sum_counts(table, population), biz)
         return translate_columns(table, dict(biz.column_translations))
 
+    @override
     def build(self, output_path: str | Path, *, overwrite: bool = False) -> None:
         output_path = Path(output_path)
         self._check_output(output_path, overwrite)
@@ -95,7 +97,7 @@ class BusinessReportBuilder(BaseReportBuilder):
         df_diff_display = self._table(differences[differences[CLASS_COL].isin(shared)], classes)
 
         wb = Workbook()
-        ws1 = wb.active
+        ws1 = _active_sheet(wb)
         ws1.title = self._config.sheet_names.model1
         ws2 = wb.create_sheet(self._config.sheet_names.model2)
         ws3 = wb.create_sheet(self._config.sheet_names.comparison)

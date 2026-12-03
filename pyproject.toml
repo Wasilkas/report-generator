@@ -97,8 +97,7 @@ enable_error_code = ["ignore-without-code", "truthy-bool", "possibly-undefined",
 
 [[tool.mypy.overrides]]
 # TEMPORARY ratchet: a module leaves this list once it is strict-clean.
-module = ["report_generator.reports.*", "report_generator.core.writer", "report_generator.cli",
-          "report_generator.v2.reports", "report_generator.v2.counts"]
+module = ["report_generator.v2.reports", "report_generator.v2.counts"]
 ignore_errors = true
 
 [tool.pytest.ini_options]

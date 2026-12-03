@@ -27,7 +27,7 @@ def training_count(value: object) -> int | None:
     return number if isinstance(number, int) and number >= 0 else None
 
 
-def excel_scalar(value: object) -> object:
+def excel_scalar[T](value: T) -> T | str:
     """Store long integers as decimal text so Excel and OOXML both retain every digit."""
     if isinstance(value, Integral) and abs(int(value)) >= 10**15:
         return str(value)
