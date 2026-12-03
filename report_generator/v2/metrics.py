@@ -70,14 +70,15 @@ def read_metrics_table(
     path = Path(file_path)
     source = BytesIO(original_workbook_layers(path.read_bytes(), layers)) if layers else path
     with pd.ExcelFile(source) as workbook:
-        frame = workbook.parse(sheet_name)
+        frame = pd.read_excel(workbook, sheet_name)
         if len(frame.columns) == 0:
             raise ValueError(f'Empty worksheet: {sheet_name!r} in {path}')
         # Parse lexical cells separately. pandas inference can turn True into 1 or
         # round a fractional text count into an integer. Retain the usual metric
         # dtypes wherever the inferred training evidence has the same meaning.
         train_columns = _training_columns(frame)
-        lexical = workbook.parse(
+        lexical = pd.read_excel(
+            workbook,
             sheet_name,
             usecols=[0, *(frame.columns.get_loc(column) for column in train_columns)],
             dtype=object,

@@ -204,7 +204,13 @@ def test_lexical_classes_numeric_footers_and_direct_availability(tmp_path, build
     config = Config.load()
     output = tmp_path / 'output.xlsx'
     if builder is BusinessReportBuilder:
-        builder(table, table, config).build(output)
+        with pytest.warns(UserWarning, match='Unavailable business values') as caught:
+            builder(table, table, config).build(output)
+        # The class with no F1 value is reported once for each model.
+        reported = [str(w.message) for w in caught if w.category is UserWarning]
+        expected = "Unavailable business values in 'f1_score': 1/5 classes"
+        assert len(reported) == 2
+        assert all(message.startswith(expected) for message in reported)
     else:
         options = PresentationOptions(counts='below_table')
         builder(table, table, config, presentation=options).build(output)
