@@ -29,6 +29,26 @@ select = ["E", "F", "I"]   # pycodestyle errors, pyflakes, isort
 [tool.ruff.format]
 quote-style = "single"
 
+[tool.pytest.ini_options]
+# A local table keeps pytest from adopting the configuration of an enclosing checkout.
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+source = ["report_generator"]
+
+[tool.coverage.report]
+fail_under = 91
+precision = 2
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]
+
 [tool.semantic_release]
 commit_parser = "conventional"
 version_toml = ["pyproject.toml:project.version"]
