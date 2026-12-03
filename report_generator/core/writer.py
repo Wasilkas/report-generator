@@ -178,14 +178,15 @@ class ExcelSheetWriter:
     def _autofit_columns(self, ws: Worksheet) -> None:
         for col_cells in ws.columns:
             max_len = 0
-            col_letter = get_column_letter(col_cells[0].column)
+            # Every cell a worksheet yields has a column; the stubs allow None for MergedCell.
+            col_letter = get_column_letter(col_cells[0].column)  # type: ignore[arg-type]
             for cell in col_cells:
                 if cell.value:
                     max_len = max(max_len, len(str(cell.value)))
             ws.column_dimensions[col_letter].width = min(max(max_len + 2, 12), 40)
 
     def _freeze_header(self, ws: Worksheet, row_offset: int) -> None:
-        ws.freeze_panes = ws.cell(row_offset + 2, 2)
+        ws.freeze_panes = ws.cell(row_offset + 2, 2).coordinate
 
 
 # ── Legend writers ─────────────────────────────────────────────────────────────

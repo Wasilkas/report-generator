@@ -3,6 +3,7 @@
 import math
 import warnings
 from collections.abc import Iterable
+from typing import Any
 
 import pandas as pd
 from openpyxl.styles import Font
@@ -68,6 +69,10 @@ def fixed_columns(biz: BusinessConfig, available: Iterable[str]) -> list[str]:
     return [CLASS_COL, *dict.fromkeys(kept)]
 
 
+def _is_unit_ratio(value: Any) -> bool:
+    return pd.notna(value) and math.isfinite(value) and 0 <= value <= 1
+
+
 def add_goal_columns(df: pd.DataFrame, biz: BusinessConfig) -> pd.DataFrame:
     """Append four binary (0/1) goal columns after the nedobrak column."""
     df = df.copy()
@@ -79,9 +84,7 @@ def add_goal_columns(df: pd.DataFrame, biz: BusinessConfig) -> pd.DataFrame:
     for source in [biz.f1_col, biz.perebrak_col, biz.nedobrak_col]:
         raw = df[source] if source in df else pd.Series(float('nan'), index=df.index)
         values = pd.to_numeric(raw, errors='coerce')
-        valid = values.map(
-            lambda value: pd.notna(value) and math.isfinite(value) and 0 <= value <= 1
-        ) & ~raw.map(lambda value: isinstance(value, bool))
+        valid = values.map(_is_unit_ratio) & ~raw.map(lambda value: isinstance(value, bool))
         if not valid.all() or source not in df:
             warnings.warn(
                 f'Unavailable business values in {source!r}: '
@@ -156,7 +159,10 @@ def sum_counts(table: pd.DataFrame, population: pd.DataFrame) -> pd.DataFrame:
             continue
         finite = [value for raw in population[col] if (value := count_number(raw)) is not None]
         table[col] = table[col].astype(object)
-        table.iloc[-1, table.columns.get_loc(col)] = sum(finite) if finite else None
+        # Headings are unique by the time a frame gets here, so get_loc returns a position.
+        table.iloc[-1, table.columns.get_loc(col)] = (  # type: ignore[index]
+            sum(finite) if finite else None
+        )
     return table
 
 
@@ -256,7 +262,7 @@ def write_excluded_sheet(ws: Worksheet, excluded: pd.DataFrame, config: Config) 
     for c_idx, col in enumerate(excluded.columns, 1):
         ws.column_dimensions[get_column_letter(c_idx)].width = col_widths.get(col, 20)
 
-    ws.freeze_panes = ws.cell(3, 1)
+    ws.freeze_panes = ws.cell(3, 1).coordinate
 
 
 # ── Verdict computation ───────────────────────────────────────────────────────
@@ -266,10 +272,7 @@ def f1_mean(df: pd.DataFrame, biz: BusinessConfig) -> float | None:
     if biz.f1_col not in df.columns:
         return None
     vals = pd.to_numeric(df[biz.f1_col], errors='coerce')
-    if (
-        len(vals) == 0
-        or not vals.map(lambda v: pd.notna(v) and math.isfinite(v) and 0 <= v <= 1).all()
-    ):
+    if len(vals) == 0 or not vals.map(_is_unit_ratio).all():
         return None
     if df[biz.f1_col].map(lambda value: isinstance(value, bool)).any():
         return None
@@ -418,10 +421,10 @@ def write_verdict_sheet(
 
     total_row = len(criteria) + 3
     for c_idx in range(1, 6):
-        cell = ws.cell(total_row, c_idx)
-        cell.font = _MEAN_FONT
-        cell.fill = mean_fill
-        cell.alignment = _LEFT if c_idx == 1 else _CENTER
+        total_cell = ws.cell(total_row, c_idx)
+        total_cell.font = _MEAN_FONT
+        total_cell.fill = mean_fill
+        total_cell.alignment = _LEFT if c_idx == 1 else _CENTER
 
     ws.cell(total_row, 1, 'Итого').font = _MEAN_FONT
     verdict_cell = ws.cell(total_row, 5, verdict_text)
@@ -432,7 +435,7 @@ def write_verdict_sheet(
     ws.column_dimensions['A'].width = 30
     for col_letter in ['B', 'C', 'D', 'E']:
         ws.column_dimensions[col_letter].width = 22
-    ws.freeze_panes = ws.cell(3, 1)
+    ws.freeze_panes = ws.cell(3, 1).coordinate
 
     legend_start = total_row + 2
     label = ws.cell(legend_start, 1, 'Легенда (Итого):')

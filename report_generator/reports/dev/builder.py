@@ -1,6 +1,7 @@
 """DevReportBuilder: assembles the four-sheet developer report."""
 
 from pathlib import Path
+from typing import override
 
 from openpyxl import Workbook
 
@@ -8,7 +9,7 @@ from report_generator.app_config import CLASS_COL
 from report_generator.config import Config
 from report_generator.core.reader import MetricsReader
 from report_generator.core.writer import ExcelSheetWriter, write_comparison_legend
-from report_generator.reports.base import BaseReportBuilder
+from report_generator.reports.base import BaseReportBuilder, _active_sheet
 from report_generator.reports.dev.utils import write_excluded_sheet
 
 
@@ -33,6 +34,7 @@ class DevReportBuilder(BaseReportBuilder):
         self._sheet_writer = ExcelSheetWriter(config)
         self._diff_writer = ExcelSheetWriter.with_comparison_colors(config)
 
+    @override
     def build(self, output_path: str | Path, *, overwrite: bool = False) -> None:
         output_path = Path(output_path)
         self._check_output(output_path, overwrite)
@@ -55,7 +57,7 @@ class DevReportBuilder(BaseReportBuilder):
         population_note = self._population_note(df1, df2)
 
         wb = Workbook()
-        ws1 = wb.active
+        ws1 = _active_sheet(wb)
         ws1.title = names.model1
         ws2 = wb.create_sheet(names.model2)
         ws3 = wb.create_sheet(names.comparison)
