@@ -77,7 +77,16 @@ def exclude_unmatched(
 
     Returns (df1_common, df2_common, excluded_unmatched_df) where
     excluded_unmatched_df has columns CLASS_COL, TRAIN_COUNT_DISPLAY_COL, REASON_COL.
+
+    Deprecated: the report builders keep unmatched classes as placeholder rows and
+    no longer call this function.
     """
+    warnings.warn(
+        'exclude_unmatched is deprecated and will be removed in the next breaking release; '
+        'the report builders no longer exclude unmatched classes',
+        DeprecationWarning,
+        stacklevel=2,
+    )
     classes1 = set(df1[CLASS_COL])
     classes2 = set(df2[CLASS_COL])
     only_in_1 = classes1 - classes2
