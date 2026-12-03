@@ -87,6 +87,22 @@ max-complexity = 10
     "T201", "TRY004", "TRY300", "TRY301", "B027", "UP035", "PYI025",
 ]
 
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["report_generator", "scripts"]
+warn_unreachable = true
+# redundant-expr stays off: it flags the runtime guards for untyped input, which are contract.
+enable_error_code = ["ignore-without-code", "truthy-bool", "possibly-undefined",
+                     "explicit-override", "deprecated"]
+
+[[tool.mypy.overrides]]
+# TEMPORARY ratchet: a module leaves this list once it is strict-clean.
+module = ["report_generator.reports.*", "report_generator.core.writer", "report_generator.cli",
+          "report_generator.v2.reports", "report_generator.v2.counts",
+          "report_generator.v2._outputs"]
+ignore_errors = true
+
 [tool.pytest.ini_options]
 # A local table keeps pytest from adopting the configuration of an enclosing checkout.
 minversion = "9.1"

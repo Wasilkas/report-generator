@@ -26,6 +26,7 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
+      - run: uv run --locked mypy
       - run: uv run --locked python tests/check_shared_docs.py
 
   test:

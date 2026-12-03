@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from openpyxl.styles import Font, PatternFill  # type: ignore[import-untyped]
-from openpyxl.utils import get_column_letter  # type: ignore[import-untyped]
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
 
 from report_generator.v2._outputs import staged_outputs
 from report_generator.v2.tables import write_literal_table

@@ -45,6 +45,7 @@ unset UV_PROJECT_ENVIRONMENT
 uv sync --locked
 uv run --locked ruff check .
 uv run --locked ruff format --check .
+uv run --locked mypy
 uv run --locked pytest --cov
 uv run --locked python tests/check_shared_docs.py
 ```

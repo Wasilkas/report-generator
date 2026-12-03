@@ -95,7 +95,7 @@ def exclude_unmatched(
     train_col1 = _find_train_col(df1)
     train_col2 = _find_train_col(df2)
 
-    rows: list[dict] = []
+    rows: list[dict[str, object]] = []
     for cls in sorted(only_in_1):
         row = df1.loc[df1[CLASS_COL] == cls].iloc[0]
         count = row[train_col1] if train_col1 else None

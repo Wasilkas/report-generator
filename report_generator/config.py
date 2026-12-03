@@ -174,7 +174,9 @@ class Config:
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
 
-def _deep_merge(base: dict, override: dict, *, validate_keys: bool = True) -> dict:
+def _deep_merge(
+    base: dict[str, Any], override: dict[str, Any], *, validate_keys: bool = True
+) -> dict[str, Any]:
     """Recursively merge *override* into a copy of *base*."""
     override = _mapping(override, 'configuration override')
     unknown = set(override) - set(base)
@@ -191,7 +193,7 @@ def _deep_merge(base: dict, override: dict, *, validate_keys: bool = True) -> di
     return result
 
 
-def _mapping(value: object, label: str) -> dict:
+def _mapping(value: object, label: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f'{label} must be a mapping')
     if not all(isinstance(key, str) for key in value):
@@ -199,7 +201,7 @@ def _mapping(value: object, label: str) -> dict:
     return value
 
 
-def _validate(data: dict) -> None:
+def _validate(data: dict[str, Any]) -> None:
     def number(value: object, label: str, low: float, high: float | None = None) -> None:
         if (
             isinstance(value, bool)
