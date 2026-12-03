@@ -8,6 +8,9 @@ layout is no longer produced.
 The legacy reader still trims labels and excludes numeric-looking strings; structured
 input retains exact lexical labels and rejects duplicates without trimming.
 
+The package ships a `py.typed` marker, so a type checker in a consuming project reads
+its annotations directly. The checker also needs the pandas and openpyxl stubs.
+
 `MetricsTable(frame, source_name, source_path=None)` takes a defensive copy of a pandas
 DataFrame containing `Класс`. Labels must be nonempty strings distinct by exact value;
 `Среднее` is reserved for aggregate rows. Optional IDs must be nonempty unique strings
