@@ -1,23 +1,25 @@
 name: Release
 
 on:
-  pull_request_target:
+  # A merged pull request reaches main as a push. GitHub blocks pull_request_target on
+  # public repositories unless an Actions policy allows it, so the release does not use it.
+  # The release commit is pushed with GITHUB_TOKEN, which starts no further run.
+  push:
     branches: [main]
-    types: [closed]
 
 permissions:
   contents: read
 
 concurrency:
-  # Closing an unmerged PR must not displace a queued release.
-  group: ${{ github.event.pull_request.merged && 'release-main' || format('release-skip-{0}', github.run_id) }}
+  # One release at a time. A newer queued run may replace an older pending one; that is safe
+  # because every run checks out the current tip of main, not the commit that triggered it.
+  group: release-main
   cancel-in-progress: false
 
 jobs:
   test:
-    # main has no required checks, so the merged tip is tested here before it is tagged.
+    # main has no required checks, so the tip of main is tested here before it is tagged.
     # This job has no write access; the release job below never runs the test suite.
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.tested.outputs.sha }}
@@ -37,7 +39,6 @@ jobs:
       - run: uv run --locked pytest
 
   release:
-    if: github.event.pull_request.merged == true
     needs: test
     runs-on: ubuntu-latest
     permissions:
