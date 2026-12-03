@@ -5,10 +5,15 @@ from pathlib import Path
 
 import pandas as pd
 
-from ..app_config import CLASS_COL, REASON_COL, TRAIN_COUNT_DISPLAY_COL
-from ..config import Config
-from ..core.calculator import ClassFilter, ComparisonCalculator, MeanRowCalculator, _find_train_col
-from ..core.reader import MetricsReader
+from report_generator.app_config import CLASS_COL, REASON_COL, TRAIN_COUNT_DISPLAY_COL
+from report_generator.config import Config
+from report_generator.core.calculator import (
+    ClassFilter,
+    ComparisonCalculator,
+    MeanRowCalculator,
+    _find_train_col,
+)
+from report_generator.core.reader import MetricsReader
 
 
 class BaseReportBuilder(ABC):

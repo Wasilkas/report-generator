@@ -4,12 +4,12 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from ...app_config import CLASS_COL
-from ...config import Config
-from ...core.reader import MetricsReader
-from ...core.writer import ExcelSheetWriter, write_comparison_legend
-from ..base import BaseReportBuilder
-from .utils import write_excluded_sheet
+from report_generator.app_config import CLASS_COL
+from report_generator.config import Config
+from report_generator.core.reader import MetricsReader
+from report_generator.core.writer import ExcelSheetWriter, write_comparison_legend
+from report_generator.reports.base import BaseReportBuilder
+from report_generator.reports.dev.utils import write_excluded_sheet
 
 
 class DevReportBuilder(BaseReportBuilder):

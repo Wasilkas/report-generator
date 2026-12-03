@@ -10,18 +10,20 @@ from openpyxl import load_workbook
 from openpyxl.styles import Alignment, Font
 from pandas.api.types import is_integer_dtype
 
-from ..config import Config
-from ..reports.business.builder import BusinessReportBuilder as LegacyBusinessReportBuilder
-from ..reports.dev.builder import DevReportBuilder as LegacyDevReportBuilder
-from ._outputs import staged_outputs
-from .counts import (
+from report_generator.config import Config
+from report_generator.reports.business.builder import (
+    BusinessReportBuilder as LegacyBusinessReportBuilder,
+)
+from report_generator.reports.dev.builder import DevReportBuilder as LegacyDevReportBuilder
+from report_generator.v2._outputs import staged_outputs
+from report_generator.v2.counts import (
     PopulationEvidence,
     TrainingCountIssue,
     _write_count_issues,
     partition_counts,
 )
-from .metrics import MetricsTable, read_metrics_table
-from .workbook import MetadataLayer
+from report_generator.v2.metrics import MetricsTable, read_metrics_table
+from report_generator.v2.workbook import MetadataLayer
 
 
 @dataclass(frozen=True)

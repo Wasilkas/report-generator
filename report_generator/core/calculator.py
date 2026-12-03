@@ -6,9 +6,9 @@ import warnings
 
 import pandas as pd
 
-from ..app_config import CLASS_COL, REASON_COL, TRAIN_COUNT_DISPLAY_COL
-from ..config import Config
-from .counts import training_count
+from report_generator.app_config import CLASS_COL, REASON_COL, TRAIN_COUNT_DISPLAY_COL
+from report_generator.config import Config
+from report_generator.core.counts import training_count
 
 
 def _training_columns(df: pd.DataFrame) -> list[str]:

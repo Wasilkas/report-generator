@@ -24,10 +24,10 @@ import click
 import yaml
 from openpyxl.utils.exceptions import InvalidFileException
 
-from .config import Config
-from .core.reader import MetricsReader
-from .reports.business.builder import BusinessReportBuilder
-from .reports.dev.builder import DevReportBuilder
+from report_generator.config import Config
+from report_generator.core.reader import MetricsReader
+from report_generator.reports.business.builder import BusinessReportBuilder
+from report_generator.reports.dev.builder import DevReportBuilder
 
 
 def _coerce_sheet(value: str) -> str | int:

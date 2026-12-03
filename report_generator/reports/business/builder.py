@@ -5,12 +5,12 @@ from pathlib import Path
 import pandas as pd
 from openpyxl import Workbook
 
-from ...app_config import CLASS_COL
-from ...config import Config
-from ...core.reader import MetricsReader
-from ...core.writer import ExcelSheetWriter, write_comparison_legend
-from ..base import BaseReportBuilder
-from .utils import (
+from report_generator.app_config import CLASS_COL
+from report_generator.config import Config
+from report_generator.core.reader import MetricsReader
+from report_generator.core.writer import ExcelSheetWriter, write_comparison_legend
+from report_generator.reports.base import BaseReportBuilder
+from report_generator.reports.business.utils import (
     add_goal_columns,
     build_comparison_color_fn,
     build_format_map,
