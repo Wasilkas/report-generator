@@ -95,5 +95,6 @@ jobs:
         if: steps.released.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.released.outputs.tag }}
         run: gh workflow run pypi.yml --ref main -f tag="$TAG"
