@@ -1,6 +1,6 @@
 [project]
 name = "digital-metrics-generator"
-version = "0.6.0"
+version = "0.7.0"
 dynamic = ["readme"]
 description = "Excel reports that compare a new and a production model from two metrics files"
 requires-python = ">=3.12"

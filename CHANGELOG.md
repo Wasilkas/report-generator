@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.7.0 (2026-12-04)
+
+### Documentation
+
+- Point README install URL at sv-vibe/report-generator
+  ([#48](https://github.com/sv-vibe/report-generator/pull/48),
+  [`a455c3c`](https://github.com/sv-vibe/report-generator/commit/a455c3cb9e55a0e410e3fbab4d22b36801d6204a))
+
+### Features
+
+- Make digital-metrics-generator installable from PyPI (#49)
+  ([#50](https://github.com/sv-vibe/report-generator/pull/50),
+  [`27ff574`](https://github.com/sv-vibe/report-generator/commit/27ff5742af186b5f0487fdd3f8a3166bdbe91149))
+
+
 ## v0.6.0 (2026-12-03)
 
 ### Bug Fixes
