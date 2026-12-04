@@ -1,13 +1,34 @@
 [project]
-name = "report-generator"
+name = "digital-metrics-generator"
 version = "0.6.0"
+dynamic = ["readme"]
+description = "Excel reports that compare a new and a production model from two metrics files"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["metrics", "excel", "report", "object-detection", "model-comparison"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+    "Typing :: Typed",
+]
 dependencies = [
     "pandas>=2.2.3",
     "openpyxl>=3.1.5",
     "click>=8.0",
     "pyyaml>=6.0.2",
 ]
+
+[project.urls]
+Homepage = "https://github.com/sv-vibe/report-generator"
+Repository = "https://github.com/sv-vibe/report-generator"
+Changelog = "https://github.com/sv-vibe/report-generator/blob/main/CHANGELOG.md"
+Issues = "https://github.com/sv-vibe/report-generator/issues"
 
 [dependency-groups]
 dev = [
@@ -24,12 +45,35 @@ dev = [
 generate-report = "report_generator.cli:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=25.1"]
 build-backend = "hatchling.build"
+
+# README.md is written for GitHub. PyPI serves the same text from pypi.org, where a
+# relative link leads nowhere, so the build points each relative link at the release tag.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|mailto:|#)([^)\s]+)\)'
+replacement = '](https://github.com/sv-vibe/report-generator/blob/v$HFPR_VERSION/\1)'
 
 [tool.hatch.build.targets.wheel]
 packages = ["report_generator"]
 include = ["report_generator/configs/*.yaml"]
+
+# Without an explicit list hatchling sweeps every file that git does not ignore, so tests,
+# fixtures, docs, scripts and uv.lock would ship inside every sdist. The leading slash
+# anchors a pattern at the repository root; hatchling adds LICENSE itself.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/report_generator",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/pyproject.toml",
+]
 
 [tool.ruff]
 line-length = 100
