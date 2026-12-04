@@ -9,7 +9,7 @@
 Требуется Python 3.12 или новее.
 
 ```bash
-pip install git+https://github.com/Wasilkas/report-generator.git
+pip install git+https://github.com/sv-vibe/report-generator.git
 
 generate-report dev model_new.xlsx model_prod.xlsx report_dev.xlsx
 generate-report business model_new.xlsx model_prod.xlsx report_business.xlsx
