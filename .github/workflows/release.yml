@@ -3,7 +3,8 @@ name: Release
 on:
   # A merged pull request reaches main as a push. GitHub blocks pull_request_target on
   # public repositories unless an Actions policy allows it, so the release does not use it.
-  # The release commit is pushed with GITHUB_TOKEN, which starts no further run.
+  # The release commit and tag are pushed with GITHUB_TOKEN, which starts no further run;
+  # workflow_dispatch is the exception, so the last step starts pypi.yml for the new tag.
   push:
     branches: [main]
 
@@ -43,6 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Only to start pypi.yml with workflow_dispatch.
+      actions: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -63,5 +66,35 @@ jobs:
           python-version: '3.12'
       - name: Install release tooling
         run: python -m pip install 'python-semantic-release==10.7.0'
+      - name: Note the release tags already at this commit
+        # Taken after the tested-SHA check and before the release, so a re-run on a commit
+        # that already has its tag sees that tag here and starts nothing.
+        run: |
+          git fetch --tags origin
+          git tag --list 'v*' --points-at HEAD | sort > "$RUNNER_TEMP/tags-before"
       - name: Version, changelog and tag
         run: python scripts/release.py
+      - name: Find the tag this run created
+        id: released
+        # scripts/release.py leaves the release commit checked out with its annotated tag.
+        # A tag at HEAD that was not there before the release is the new release; a run
+        # that releases nothing leaves the two lists equal and selects nothing.
+        run: |
+          git tag --list 'v*' --points-at HEAD | sort > "$RUNNER_TEMP/tags-after"
+          new=$(comm -13 "$RUNNER_TEMP/tags-before" "$RUNNER_TEMP/tags-after")
+          if [ "$(printf '%s' "$new" | grep -c .)" -gt 1 ]; then
+            echo "::error::more than one new release tag: $new"
+            exit 1
+          fi
+          if [ -n "$new" ] && [ -z "$(git ls-remote --tags origin "refs/tags/$new")" ]; then
+            echo "::warning::$new is not on the remote, nothing to upload"
+            new=
+          fi
+          echo "tag=$new" >> "$GITHUB_OUTPUT"
+      - name: Start the upload to PyPI
+        if: steps.released.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.released.outputs.tag }}
+        run: gh workflow run pypi.yml --ref main -f tag="$TAG"

@@ -1,4 +1,4 @@
-# report-generator
+# digital-metrics-generator
 
 Создаёт Excel-отчёты для сравнения новой и рабочей моделей из двух файлов метрик.
 Режим `dev` содержит метрики моделей, сравнение и исключённые классы; `business`
@@ -6,10 +6,13 @@
 
 ## Установка и запуск
 
-Требуется Python 3.12 или новее.
+Требуется Python 3.12 или новее. Пакет лежит на PyPI под именем `digital-metrics-generator`,
+а импортируется как `report_generator`.
 
 ```bash
-pip install git+https://github.com/sv-vibe/report-generator.git
+pip install digital-metrics-generator
+# или в проект на uv
+uv add digital-metrics-generator
 
 generate-report dev model_new.xlsx model_prod.xlsx report_dev.xlsx
 generate-report business model_new.xlsx model_prod.xlsx report_business.xlsx
@@ -50,6 +53,10 @@ uv run --locked pytest --cov
 uv run --locked python tests/check_shared_docs.py
 ```
 
+После изменения `README.md`, таблиц упаковки в `pyproject.toml` или `scripts/check_wheel.sh`
+запустите `bash scripts/check_wheel.sh`. Тот же скрипт выполняется при выпуске перед загрузкой
+на PyPI, и если он упадёт, эта версия на PyPI не попадёт.
+
 Те же проверки GitHub Actions запускает для каждого pull request на Python 3.12 и 3.13, а также
 с минимальными заявленными версиями зависимостей. Общий порог покрытия строк и веток
 (`fail_under`) задан в `pyproject.toml` и проверяется на Python 3.12.
@@ -67,7 +74,31 @@ uv run --locked python tests/check_shared_docs.py
 или если `main` успел измениться после проверки. При выпуске workflow обновляет версию в
 `pyproject.toml`, `uv.lock` и `CHANGELOG.md` и отправляет коммит с аннотированным тегом одной
 операцией. Если с последнего тега были только изменения документации или CI, новый выпуск
-пропускается. Для установки конкретного выпуска добавьте `@vX.Y.Z` к Git URL.
+пропускается. Конкретный выпуск ставится как `pip install digital-metrics-generator==X.Y.Z`.
+
+Каждый выпуск загружает на PyPI workflow `pypi.yml`; токен PyPI нигде не хранится, загрузка идёт
+через Trusted Publishing из окружения `pypi`. Тег выпуска отправляется токеном `GITHUB_TOKEN`, а
+такая отправка не запускает другие workflow, поэтому после выпуска `release.yml` сам запускает
+`pypi.yml` для нового тега, и окружение `pypi` должно разрешать ветку `main` и теги `v*`.
+`pypi.yml` принимает только тег коммита `chore(release): X.Y.Z` из `main`, собирает wheel и
+sdist, проверяет их командами `twine check --strict` и `scripts/check_wheel.sh`, и только затем
+отдельное задание без кода репозитория загружает файлы.
+
+### Если загрузка на PyPI не прошла
+
+- Упавшее задание `upload` перезапускается через «Re-run failed jobs»: загрузятся те же файлы.
+  Если с загрузки прошло больше 7 дней, артефакт удалён, запустите `pypi.yml` вручную.
+- Если запуск `pypi.yml` для нового тега не появился или дефект был в самом workflow и уже
+  исправлен в `main`, запустите загрузку вручную:
+  `gh workflow run pypi.yml --ref main -f tag=vX.Y.Z`. Если упал шаг «Start the upload to PyPI»,
+  не перезапускайте `release.yml`: `main` уже ушёл на коммит выпуска, и шаг «Release only the
+  tested commit» завершится ошибкой. Запустите `pypi.yml` вручную.
+- Trusted Publisher на PyPI должен указывать владельца и репозиторий `sv-vibe/report-generator`,
+  workflow `pypi.yml` и окружение `pypi`.
+- Имя файла на PyPI нельзя использовать повторно, даже после удаления. Неудачную версию
+  помечают yanked, а исправление выходит со следующим выпуском.
+- Если проверка упала на теге, эта версия на PyPI не попадёт, исправление выходит со следующим
+  выпуском.
 
 ## Данные и расчёты
 
