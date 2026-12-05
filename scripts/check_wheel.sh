@@ -31,7 +31,7 @@ for version in 3.12 3.13; do
     python="$PWD/venv/bin/python"
     uv pip install --python "$python" --no-deps "$dist"/*.whl
     # Treat the wheel's own runtime requirements as direct inputs to the resolver.
-    "$python" -Ic 'from importlib.metadata import requires; print(*requires("digital-metrics-generator"), sep="\n")' > requirements.txt
+    "$python" -Ic 'from importlib.metadata import requires; print(*requires("digital-report-generator"), sep="\n")' > requirements.txt
     uv pip install --python "$python" --resolution lowest-direct -r requirements.txt
     uv pip check --python "$python"
     venv/bin/generate-report --help >/dev/null
@@ -45,8 +45,8 @@ import pandas as pd
 from report_generator.config import Config
 
 assert files("report_generator").joinpath("py.typed").is_file()
-package = metadata("digital-metrics-generator")
-assert package["Name"] == "digital-metrics-generator", package["Name"]
+package = metadata("digital-report-generator")
+assert package["Name"] == "digital-report-generator", package["Name"]
 description = package["Description"]
 assert package.get_all("License-File") == ["LICENSE"], package.get_all("License-File")
 assert package.get("Author-email") is None and package.get("Maintainer-email") is None
@@ -56,8 +56,8 @@ assert not re.search(r"\]\((?!https?://|mailto:|#)", description), "relative lin
 assert "```mermaid" not in description
 # The link rewrite also turns a relative image into a GitHub page URL, which PyPI cannot show.
 assert not re.search(r"!\[[^\]]*\]\([^)]*/blob/", description), "image in the PyPI description points at a GitHub page"
-assert f"/blob/v{version('digital-metrics-generator')}/" in description
-assert not [line for line in requires("digital-metrics-generator") or [] if " @ " in line], "direct reference in Requires-Dist"
+assert f"/blob/v{version('digital-report-generator')}/" in description
+assert not [line for line in requires("digital-report-generator") or [] if " @ " in line], "direct reference in Requires-Dist"
 
 # The bundled YAML files are read at run time; the rest needs no data outside the wheel.
 assert Config.default().min_train_count == 20

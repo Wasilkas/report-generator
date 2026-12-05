@@ -13,7 +13,7 @@ import tomllib
 from pathlib import Path
 
 ROOT_VERSION = re.compile(
-    r'(?m)(^\[\[package\]\]\nname = "digital-metrics-generator"\nversion = ")[^"]+("$)'
+    r'(?m)(^\[\[package\]\]\nname = "digital-report-generator"\nversion = ")[^"]+("$)'
 )
 
 
