@@ -50,7 +50,7 @@ jobs:
       - name: Build
         run: |
           uv build --out-dir dist
-          test "$(ls dist | sort | tr '\n' ' ')" = "digital_metrics_generator-$VERSION-py3-none-any.whl digital_metrics_generator-$VERSION.tar.gz "
+          test "$(ls dist | sort | tr '\n' ' ')" = "digital_report_generator-$VERSION-py3-none-any.whl digital_report_generator-$VERSION.tar.gz "
       - name: Check the files that will be uploaded
         run: |
           uvx 'twine==7.0.0' check --strict dist/*
@@ -68,7 +68,7 @@ jobs:
     # The PyPI publisher pins this file name and this environment name.
     environment:
       name: pypi
-      url: https://pypi.org/project/digital-metrics-generator/
+      url: https://pypi.org/project/digital-report-generator/
     permissions:
       id-token: write
     steps:

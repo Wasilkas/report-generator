@@ -207,7 +207,7 @@ wheels = [
 ]
 
 [[package]]
-name = "digital-metrics-generator"
+name = "digital-report-generator"
 version = "0.7.0"
 source = { editable = "." }
 dependencies = [

@@ -1,4 +1,4 @@
-# digital-metrics-generator
+# digital-report-generator
 
 Создаёт Excel-отчёты для сравнения новой и рабочей моделей из двух файлов метрик.
 Режим `dev` содержит метрики моделей, сравнение и исключённые классы; `business`
@@ -6,13 +6,13 @@
 
 ## Установка и запуск
 
-Требуется Python 3.12 или новее. Пакет лежит на PyPI под именем `digital-metrics-generator`,
+Требуется Python 3.12 или новее. Пакет лежит на PyPI под именем `digital-report-generator`,
 а импортируется как `report_generator`.
 
 ```bash
-pip install digital-metrics-generator
+pip install digital-report-generator
 # или в проект на uv
-uv add digital-metrics-generator
+uv add digital-report-generator
 
 generate-report dev model_new.xlsx model_prod.xlsx report_dev.xlsx
 generate-report business model_new.xlsx model_prod.xlsx report_business.xlsx
@@ -74,7 +74,7 @@ uv run --locked python tests/check_shared_docs.py
 или если `main` успел измениться после проверки. При выпуске workflow обновляет версию в
 `pyproject.toml`, `uv.lock` и `CHANGELOG.md` и отправляет коммит с аннотированным тегом одной
 операцией. Если с последнего тега были только изменения документации или CI, новый выпуск
-пропускается. Конкретный выпуск ставится как `pip install digital-metrics-generator==X.Y.Z`.
+пропускается. Конкретный выпуск ставится как `pip install digital-report-generator==X.Y.Z`.
 
 Каждый выпуск загружает на PyPI workflow `pypi.yml`; токен PyPI нигде не хранится, загрузка идёт
 через Trusted Publishing из окружения `pypi`. Тег выпуска отправляется токеном `GITHUB_TOKEN`, а

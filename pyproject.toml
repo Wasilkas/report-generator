@@ -1,5 +1,5 @@
 [project]
-name = "digital-metrics-generator"
+name = "digital-report-generator"
 version = "0.7.0"
 dynamic = ["readme"]
 description = "Excel reports that compare a new and a production model from two metrics files"
