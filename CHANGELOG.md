@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.7.1 (2026-12-05)
+
+### Bug Fixes
+
+- **build**: Publish to PyPI as digital-report-generator
+  ([#51](https://github.com/sv-vibe/report-generator/pull/51),
+  [`67a223f`](https://github.com/sv-vibe/report-generator/commit/67a223f76444010a18e2e1460255956f507f6334))
+
+
 ## v0.7.0 (2026-12-04)
 
 ### Documentation
