@@ -1,12 +1,11 @@
 name: PyPI
 
 on:
-  # The release job pushes each release tag with GITHUB_TOKEN, and such a push starts no
-  # workflow, so release.yml starts this file with workflow_dispatch instead. A tag pushed
-  # by a person starts it here, using this file as it is at the tagged commit.
+  # The release job pushes each release tag with a deploy key, and that push starts this
+  # file, using it as it is at the tagged commit. A tag pushed by a person starts it too.
   push:
     tags: ['v*']
-  # Upload an existing tag with this file as it is on main, after a fix here:
+  # Re-upload an existing tag with this file as it is on main, after a fix here:
   #   gh workflow run pypi.yml --ref main -f tag=vX.Y.Z
   workflow_dispatch:
     inputs:
