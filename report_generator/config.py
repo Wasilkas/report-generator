@@ -1,6 +1,6 @@
 """Config: loads report-generator settings from a YAML file.
 
-Default values live in  <project-root>/config.yaml.
+Default values live in the bundled configs/config.yaml.
 Pass a custom YAML to Config.load(path) to override any subset of keys.
 """
 
