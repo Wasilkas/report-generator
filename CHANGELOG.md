@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.7.2 (2026-12-05)
+
+### Bug Fixes
+
+- Correct a docstring typo ([#55](https://github.com/sv-vibe/report-generator/pull/55),
+  [`e3f9724`](https://github.com/sv-vibe/report-generator/commit/e3f9724dc3d178d66b1213b92e8c51143b2c7455))
+
+### Continuous Integration
+
+- Keep only release and publish workflows
+  ([#52](https://github.com/sv-vibe/report-generator/pull/52),
+  [`135c182`](https://github.com/sv-vibe/report-generator/commit/135c182d475efde41a13b0bec5de649bef4924d4))
+
+
 ## v0.7.1 (2026-12-05)
 
 ### Bug Fixes
